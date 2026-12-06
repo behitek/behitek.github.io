@@ -14,7 +14,7 @@ facts:
 preview: report
 service: tools
 mock: false
-previewNote: "Dựng lại trang báo cáo thật bằng HTML/CSS, với số liệu thật của tuần 48/2026."
+previewNote: "Trang báo cáo tuần, với số liệu thật của tuần 48/2026."
 order: 9
 prb:
   problem: "Cập nhật số liệu và viết báo cáo tuần bằng tay."

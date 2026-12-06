@@ -9,7 +9,7 @@ facts:
   - { value: "73", label: "open-ended funds tracked, data updated every day" }
   - { value: "2×/day", label: "news collected from 9 sections of 4 news sites, tagged by topic automatically" }
   - { value: "0", label: "manual steps to produce the weekly report" }
-previewNote: "The real report page rebuilt in HTML/CSS, with real data from week 48 of 2026."
+previewNote: "The weekly report page, with real data from week 48 of 2026."
 prb:
   problem: "Figures were updated and the weekly report written by hand."
   built: "Data collected automatically every evening; the weekly report writes itself from it."

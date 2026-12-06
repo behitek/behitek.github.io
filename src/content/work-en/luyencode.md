@@ -10,7 +10,7 @@ facts:
   - { value: "2.4 million", label: "submissions and 7,625 problems migrated" }
   - { value: "≤ 150 KB", label: "of JavaScript on the problem page, checked before every merge" }
   - { value: "2.5 GB", label: "of RAM for the whole new system at peak, judges included" }
-previewNote: "An illustration rebuilt in HTML/CSS from the two real home pages: the live version and the rewrite. Real screenshots are below."
+previewNote: "The new Luyện Code home page: the code editor and six tests judged one by one. Screenshots are below."
 prb:
   problem: "The old system was hard to use on phones and could not go offline."
   built: "A full rewrite, with a cutover that keeps every account and all data."

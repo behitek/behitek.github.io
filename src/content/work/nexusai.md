@@ -47,4 +47,4 @@ Tôi làm trợ lý tài liệu cho doanh nghiệp theo cùng cách:
 - **Bảng đo cho từng câu trả lời:** đúng hay sai, có trích dẫn không, mất bao lâu, tốn bao nhiêu.
 - **Rào chắn rõ ràng:** chỉ dùng tài liệu của bạn, không đủ căn cứ thì nói không biết.
 
-Giao diện trong hình là bản minh hoạ dựng lại với công ty và tài liệu giả, vì dự án thật được bảo mật.
+Dự án được bảo mật theo yêu cầu của khách hàng, nên hình dùng tên công ty và tài liệu thay thế.

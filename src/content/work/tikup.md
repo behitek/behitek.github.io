@@ -13,7 +13,7 @@ facts:
 preview: extension
 service: tools
 mock: false
-previewNote: "Dựng lại bảng điều khiển thật của TikUp bằng HTML/CSS, với dữ liệu giả."
+previewNote: "Bảng điều khiển của TikUp đăng một hàng video. Tên shop và mã sản phẩm thật đã được ẩn."
 order: 7
 prb:
   problem: "Đăng từng video bằng tay, dễ gắn nhầm sản phẩm."

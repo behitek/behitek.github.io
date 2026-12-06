@@ -42,4 +42,4 @@ I build document assistants for businesses the same way:
 - **A scorecard for every answer:** right or wrong, cited or not, how long it took, how much it cost.
 - **Clear guardrails:** only your documents are used, and when there isn't enough evidence it says it doesn't know.
 
-The interface in the picture is an illustration rebuilt with a fake company and fake documents, because the real project is confidential.
+The project is confidential at the client's request, so the picture uses a stand-in company name and documents.

@@ -14,7 +14,7 @@ facts:
 preview: desktop
 service: tools
 mock: false
-previewNote: "Dựng lại cửa sổ thật của ứng dụng bằng HTML/CSS, với dữ liệu giả."
+previewNote: "Cửa sổ ứng dụng khi tải một danh sách link. Link và mã sản phẩm thật đã được ẩn."
 order: 8
 prb:
   problem: "Tải ảnh sản phẩm từng link bằng tay."

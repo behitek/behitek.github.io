@@ -17,7 +17,7 @@ facts:
 preview: judge
 service: web
 mock: false
-previewNote: "Minh hoạ dựng lại bằng HTML/CSS từ hai trang chủ thật: bản đang chạy và bản viết lại. Ảnh chụp thật ở bên dưới."
+previewNote: "Trang chủ mới của Luyện Code: trình soạn code và sáu test được chấm lần lượt. Ảnh chụp màn hình ở bên dưới."
 order: 2
 featured: true
 prb:

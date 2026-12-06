@@ -21,67 +21,66 @@ interface Props {
 }
 const { scene, mock = false, class: cls } = Astro.props;
 const lang = getLang(Astro.url);
-const tag = { vi: 'Minh hoạ', en: 'Illustration' }[lang];
 
 const META: Record<Scene, { url?: string | Record<Lang, string>; loop: number; label: Record<Lang, string> }> = {
   judge: {
     url: 'luyencode.net',
     loop: 15000,
     label: {
-      vi: 'Minh hoạ: trang chủ luyencode.net bản cũ được thay bằng bản viết lại theo hệ thống thiết kế LCOJ Pass; khung chấm thử trên trang chủ chạy 6 test đều AC.',
-      en: 'Illustration: the old luyencode.net homepage is replaced by the rewrite built on the LCOJ Pass design system; the try-it judge on the homepage runs 6 tests, all AC.',
+      vi: 'Trang chủ luyencode.net bản cũ được thay bằng bản viết lại theo hệ thống thiết kế LCOJ Pass; khung chấm thử trên trang chủ chạy 6 test đều AC.',
+      en: 'The old luyencode.net homepage is replaced by the rewrite built on the LCOJ Pass design system; the try-it judge on the homepage runs 6 tests, all AC.',
     },
   },
   rag: {
     url: { vi: 'tailieu.noibo/hoi-dap', en: 'docs.internal/ask' },
     loop: 15500,
     label: {
-      vi: 'Minh hoạ: nhân viên hỏi về quy chế nghỉ phép. Trợ lý hiện từng bước tìm kiếm, trả lời kèm trích dẫn và đoạn gốc. Với câu hỏi không có trong tài liệu, trợ lý nói không tìm thấy căn cứ thay vì đoán.',
-      en: 'Illustration: an employee asks about the leave policy. The assistant shows each search step, then answers with citations and the original passage. For a question the documents don’t cover, it says it found no supporting source instead of guessing.',
+      vi: 'Nhân viên hỏi về quy chế nghỉ phép. Trợ lý hiện từng bước tìm kiếm, trả lời kèm trích dẫn và đoạn gốc. Với câu hỏi không có trong tài liệu, trợ lý nói không tìm thấy căn cứ thay vì đoán.',
+      en: 'An employee asks about the leave policy. The assistant shows each search step, then answers with citations and the original passage. For a question the documents don’t cover, it says it found no supporting source instead of guessing.',
     },
   },
   speaking: {
     loop: 15000,
     label: {
-      vi: 'Minh hoạ: AI chép lời bài nói, chấm bốn tiêu chí theo rubric kèm bằng chứng, ước tính band 6,5, gợi ý sửa một lỗi ngữ pháp, rồi thấy độ tin cậy phần phát âm dưới ngưỡng nên chuyển cho giáo viên nghe lại.',
-      en: 'Illustration: the AI transcribes a spoken answer, scores four rubric criteria with evidence, estimates band 6.5 and suggests a fix for one grammar error. Its confidence on pronunciation is below the threshold, so it sends that part to a teacher to listen again.',
+      vi: 'AI chép lời bài nói, chấm bốn tiêu chí theo rubric kèm bằng chứng, ước tính band 6,5, gợi ý sửa một lỗi ngữ pháp, rồi thấy độ tin cậy phần phát âm dưới ngưỡng nên chuyển cho giáo viên nghe lại.',
+      en: 'The AI transcribes a spoken answer, scores four rubric criteria with evidence, estimates band 6.5 and suggests a fix for one grammar error. Its confidence on pronunciation is below the threshold, so it sends that part to a teacher to listen again.',
     },
   },
   voice: {
     loop: 14000,
     label: {
-      vi: 'Minh hoạ: trợ lý giọng nói nghe câu lệnh đặt báo thức, chuyển "sáu giờ ba mươi" thành 06:30, chỉ thực hiện khi độ tin cậy vượt ngưỡng, rồi đọc lại câu trả lời; bên cạnh là thời gian xử lý của từng khâu.',
-      en: 'Illustration: a Vietnamese voice assistant hears a command to set an alarm, turns "sáu giờ ba mươi" ("six thirty") into 06:30, acts only when confidence is above the threshold, then reads the reply back; alongside is the processing time of each stage.',
+      vi: 'Trợ lý giọng nói nghe câu lệnh đặt báo thức, chuyển "sáu giờ ba mươi" thành 06:30, chỉ thực hiện khi độ tin cậy vượt ngưỡng, rồi đọc lại câu trả lời; bên cạnh là thời gian xử lý của từng khâu.',
+      en: 'A Vietnamese voice assistant hears a command to set an alarm, turns "sáu giờ ba mươi" ("six thirty") into 06:30, acts only when confidence is above the threshold, then reads the reply back; alongside is the processing time of each stage.',
     },
   },
   extension: {
     loop: 14000,
     label: {
-      vi: 'Minh hoạ: bảng điều khiển TikUp đăng lần lượt hàng đợi 5 video. Cửa sổ đăng đi qua 16 bước, điền chú thích, gắn sản phẩm SP1042 khớp mã trong tên tệp, đọc lại từng giá trị rồi mới đăng; dòng thứ ba chuyển sang Hoàn tất.',
-      en: 'Illustration: the TikUp dashboard posts a queue of 5 videos one by one. The upload window goes through 16 steps: it fills in the caption, attaches product SP1042 to match the code in the file name, and reads each value back before posting; the third row switches to Done.',
+      vi: 'Bảng điều khiển TikUp đăng lần lượt hàng đợi 5 video. Cửa sổ đăng đi qua 16 bước, điền chú thích, gắn sản phẩm SP1042 khớp mã trong tên tệp, đọc lại từng giá trị rồi mới đăng; dòng thứ ba chuyển sang Hoàn tất.',
+      en: 'The TikUp dashboard posts a queue of 5 videos one by one. The upload window goes through 16 steps: it fills in the caption, attaches product SP1042 to match the code in the file name, and reads each value back before posting; the third row switches to Done.',
     },
   },
   desktop: {
     loop: 14500,
     label: {
-      vi: 'Minh hoạ: ứng dụng tải ảnh sản phẩm nhận 4 link, lấy 6 ảnh cho mỗi sản phẩm, người dùng chọn 12 ảnh và lưu thành file JPEG đặt tên theo mã sản phẩm kèm products.csv.',
-      en: 'Illustration: a product image downloader takes 4 links and fetches 6 images per product; the user picks 12 images and saves them as JPEG files named by product code, plus products.csv.',
+      vi: 'Ứng dụng tải ảnh sản phẩm nhận 4 link, lấy 6 ảnh cho mỗi sản phẩm, người dùng chọn 12 ảnh và lưu thành file JPEG đặt tên theo mã sản phẩm kèm products.csv.',
+      en: 'A product image downloader takes 4 links and fetches 6 images per product; the user picks 12 images and saves them as JPEG files named by product code, plus products.csv.',
     },
   },
   report: {
     url: 'tichsan.luyencode.net/thi-truong',
     loop: 14000,
     label: {
-      vi: 'Minh hoạ: lịch chạy tự động thu thập dữ liệu 73 quỹ và tin từ 4 trang báo, dựng lại website, rồi báo cáo tuần 48/2026 tự hiện với số liệu thật: quỹ cổ phiếu trung vị giảm 3,34%, quỹ trái phiếu tăng 0,16%.',
-      en: 'Illustration: a scheduled run collects data on 73 funds and news from 4 news sites, rebuilds the website, and the week 48/2026 report appears on its own with real figures: the median equity fund fell 3.34%, bond funds rose 0.16%.',
+      vi: 'Lịch chạy tự động thu thập dữ liệu 73 quỹ và tin từ 4 trang báo, dựng lại website, rồi báo cáo tuần 48/2026 tự hiện với số liệu thật: quỹ cổ phiếu trung vị giảm 3,34%, quỹ trái phiếu tăng 0,16%.',
+      en: 'A scheduled run collects data on 73 funds and news from 4 news sites, rebuilds the website, and the week 48/2026 report appears on its own with real figures: the median equity fund fell 3.34%, bond funds rose 0.16%.',
     },
   },
   aiops: {
     url: 'luyencode.net/problem/lis01?tab=ai',
     loop: 15000,
     label: {
-      vi: 'Minh hoạ: học sinh bị quá thời gian và xin AI viết hộ code. Lớp an toàn ẩn tên và trường của học sinh, chuyển yêu cầu thành gợi ý hướng làm, kiểm tra câu trả lời không chứa lời giải rồi mới hiện. Bộ kiểm thử 200 câu hỏi lừa và 200 bài nộp đạt trước khi bật.',
-      en: 'Illustration: a student hits the time limit and asks the AI to write the code. The safety layer hides the student’s name and school, turns the request into a hint about the approach, and checks that the answer contains no solution before showing it. Test sets of 200 trick questions and 200 submissions passed before it was switched on.',
+      vi: 'Học sinh bị quá thời gian và xin AI viết hộ code. Lớp an toàn ẩn tên và trường của học sinh, chuyển yêu cầu thành gợi ý hướng làm, kiểm tra câu trả lời không chứa lời giải rồi mới hiện. Bộ kiểm thử 200 câu hỏi lừa và 200 bài nộp đạt trước khi bật.',
+      en: 'A student hits the time limit and asks the AI to write the code. The safety layer hides the student’s name and school, turns the request into a hint about the approach, and checks that the answer contains no solution before showing it. Test sets of 200 trick questions and 200 submissions passed before it was switched on.',
     },
   },
 };
@@ -107,7 +106,6 @@ const label = m.label[lang];
             </svg>
             {url}
           </span>
-          {mock && <span class="pv__tag">{tag}</span>}
         </div>
       )
     }
@@ -121,7 +119,6 @@ const label = m.label[lang];
       {scene === 'report' && <ReportScene />}
       {scene === 'aiops' && <AiOpsScene />}
     </div>
-    {!url && mock && <span class="pv__tag pv__tag--float">{tag}</span>}
   </div>
 </figure>
 
@@ -306,19 +303,6 @@ const label = m.label[lang];
     width: 0.85em;
     height: 0.85em;
     color: var(--pass-strong);
-  }
-  .pv__tag {
-    flex: none;
-    font: 600 0.72em/1 var(--font-sans);
-    padding: 0.45em 0.8em;
-    border-radius: 99em;
-    background: var(--tle-soft);
-    color: var(--tle);
-  }
-  .pv__tag--float {
-    position: absolute;
-    top: 1em;
-    right: 1em;
   }
   .pv__screen {
     position: relative;

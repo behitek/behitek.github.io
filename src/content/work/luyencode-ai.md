@@ -14,7 +14,7 @@ facts:
   - { value: "8", label: "phần của một đề nháp do AI soạn, máy chủ tự kiểm từng phần" }
 preview: aiops
 mock: false
-previewNote: "Minh hoạ luồng chính, dựng bằng HTML/CSS theo hệ thiết kế của Luyện Code mới. Các tính năng AI đang triển khai, chưa bật cho học sinh."
+previewNote: "Luồng chính của gia sư AI, theo hệ thiết kế của Luyện Code mới. Các tính năng AI đang triển khai, chưa bật cho học sinh."
 order: 6
 prb:
   problem: "AI trong lớp học dễ giải hộ cả bài."

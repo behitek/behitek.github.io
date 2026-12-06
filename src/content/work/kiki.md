@@ -11,7 +11,7 @@ facts:
   - { value: "−15%", label: "lỗi dịch vụ suy luận trên production" }
 preview: voice
 mock: true
-previewNote: "Bản minh hoạ dựng lại bằng HTML/CSS, không mang thương hiệu sản phẩm gốc. Thời gian từng khâu và độ tin cậy là số liệu giả; +12% và −15% là kết quả thật của dự án."
+previewNote: "Luồng xử lý một câu lệnh giọng nói, từ nghe đến trả lời. Sản phẩm thuộc về khách hàng nên hình không mang thương hiệu gốc; số đo thật của dự án nằm ở phần Kết quả."
 service: ai
 order: 5
 prb:

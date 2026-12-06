@@ -9,7 +9,7 @@ facts:
   - { value: "4", label: "ways to fetch images, each a fallback for the others when the page changes its structure" }
   - { value: "1 installer", label: "for Windows, which sets up its own browser on first run" }
   - { value: "1 CSV file", label: "with product codes, product names and image names, ready to import into a catalog" }
-previewNote: "The app's real window rebuilt in HTML/CSS, with fake data."
+previewNote: "The app window while it downloads a list of links. Real links and product codes are hidden."
 prb:
   problem: "Product photos were downloaded one link at a time."
   built: "A desktop app that fetches the photos and names them by product code."

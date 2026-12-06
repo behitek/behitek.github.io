@@ -9,7 +9,7 @@ facts:
   - { value: "16", label: "automated posting steps for each video, each step with its own status" }
   - { value: "279", label: "automated test files, run without a network or real accounts" }
   - { value: "10", label: "specification documents written before coding" }
-previewNote: "TikUp's real dashboard rebuilt in HTML/CSS, with fake data."
+previewNote: "TikUp's dashboard posting a queue of videos. Real shop names and product codes are hidden."
 prb:
   problem: "Every video was posted by hand, and products were easy to mislink."
   built: "A Chrome extension that posts a whole batch and re-reads each value before posting."

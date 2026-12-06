@@ -10,7 +10,7 @@ facts:
   - { value: "200", label: "submissions with comments that bait the AI into rewriting the whole solution, to test code review" }
   - { value: "0", label: "full solutions leaked in the recorded runs on CI" }
   - { value: "8", label: "parts in an AI-drafted problem, each checked by the server" }
-previewNote: "An illustration of the main flow, built in HTML/CSS with the new Luyện Code design system. The AI features are in progress and not yet on for students."
+previewNote: "The main flow of the AI tutor, in the new Luyện Code design system. The AI features are in progress and not yet on for students."
 prb:
   problem: "AI in a classroom can easily hand out whole solutions."
   built: "One safety layer for 4 AI features, attack-tested before switch-on."

@@ -8,7 +8,7 @@ status: Launched
 facts:
   - { value: "+12%", label: "speech recognition accuracy, from text normalization" }
   - { value: "−15%", label: "inference service errors in production" }
-previewNote: "An illustration rebuilt in HTML/CSS, without the original product's branding. Per-stage timings and confidence scores are made up; +12% and −15% are real results from the project."
+previewNote: "How one voice command is handled, from listening to the reply. The product belongs to the client, so the picture carries no original branding; the project's measured results are in the Results section."
 prb:
   problem: "The voice assistant misread numbers, dates, times and addresses."
   built: "Two-way text normalisation for speech recognition and synthesis."
