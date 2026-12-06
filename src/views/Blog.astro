@@ -1,0 +1,94 @@
+---
+import Base from '../layouts/Base.astro';
+import PostList from '../components/PostList.astro';
+import CtaBand from '../components/CtaBand.astro';
+import { getCollection } from 'astro:content';
+import { getLang } from '../i18n';
+const lang = getLang(Astro.url);
+const posts = (await getCollection('blog', (p) => !p.data.draft)).sort((a, b) => +b.data.date - +a.data.date);
+const years = [...new Set(posts.map((p) => p.data.date.getFullYear()))];
+// Categories by how many posts they hold; the chips filter the list in place (no reload, no JS = full list).
+const cats = Object.entries(Object.groupBy(posts, (p) => p.data.category))
+  .sort((a, b) => b[1]!.length - a[1]!.length)
+  .map(([c]) => c);
+const t = {
+  vi: {
+    title: 'Blog kỹ thuật',
+    description: 'Bài viết về AI, RAG, Python, xây sản phẩm web và vận hành hệ thống, viết từ kinh nghiệm thật của Hiếu Nguyễn từ 2022.',
+    h1: 'Ghi chép từ những thứ tôi đã xây.',
+    all: 'Tất cả',
+    filter: 'Lọc theo chủ đề',
+    lead: `AI, RAG, Python, sản phẩm web và vận hành. ${posts.length} bài viết từ ${Math.min(...years)} tới nay, phần lớn bằng tiếng Anh, các bài mới bằng tiếng Việt.`,
+  },
+  en: {
+    title: 'Engineering blog',
+    description: 'Posts on AI, RAG, Python, building web products and running systems, written from Hiếu Nguyễn\'s real experience since 2022.',
+    h1: 'Notes from the things I have built.',
+    all: 'All',
+    filter: 'Filter by topic',
+    lead: `AI, RAG, Python, web products and operations. ${posts.length} posts since ${Math.min(...years)}, mostly in English; the newer ones are in Vietnamese.`,
+  },
+}[lang];
+---
+
+<Base title={t.title} description={t.description}>
+  <section class="hero hero--page">
+    <div class="wrap">
+      <p class="kick">{t.title}</p>
+      <h1>{t.h1}</h1>
+      <p class="lead">{t.lead}</p>
+    </div>
+  </section>
+  <section class="sec">
+    <div class="wrap">
+      <div class="filters" role="group" aria-label={t.filter} data-filters hidden>
+        <button type="button" class="chip" aria-pressed="true" data-cat="">{t.all}</button>
+        {cats.map((c) => <button type="button" class="chip" aria-pressed="false" data-cat={c}>{c}</button>)}
+      </div>
+      {
+        years.map((y) => (
+          <div class="yr" data-year>
+            <h2>{y}</h2>
+            <PostList posts={posts.filter((p) => p.data.date.getFullYear() === y)} />
+          </div>
+        ))
+      }
+    </div>
+  </section>
+  <CtaBand />
+</Base>
+
+<style>
+  .chip {
+    cursor: pointer;
+    border: 0;
+  }
+  .chip[aria-pressed='true'] {
+    background: var(--brand);
+    color: #fff;
+    box-shadow: none;
+  }
+</style>
+
+<script>
+  const bar = document.querySelector<HTMLElement>('[data-filters]');
+  if (bar) {
+    bar.hidden = false;
+    const chips = [...bar.querySelectorAll<HTMLButtonElement>('[data-cat]')];
+    bar.addEventListener('click', (e) => {
+      const chip = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-cat]');
+      if (!chip) return;
+      const cat = chip.dataset.cat;
+      chips.forEach((c) => c.setAttribute('aria-pressed', String(c === chip)));
+      document.querySelectorAll<HTMLElement>('[data-year]').forEach((yr) => {
+        let shown = 0;
+        yr.querySelectorAll<HTMLElement>('.posts > li').forEach((li) => {
+          const hit = !cat || li.querySelector('.tag')?.textContent === cat;
+          li.hidden = !hit;
+          if (hit) shown++;
+        });
+        yr.hidden = shown === 0;
+      });
+    });
+  }
+</script>

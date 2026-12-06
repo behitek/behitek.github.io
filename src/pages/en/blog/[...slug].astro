@@ -1,21 +1,8 @@
 ---
-import { getCollection, render } from 'astro:content';
-import BlogPostLayout from '@layouts/BlogPostLayout.astro';
-import { readingTime } from '@utils/helpers';
+import View from '../../../views/Post.astro';
+import { postPaths } from '../../../lib/paths';
 
-export async function getStaticPaths() {
-  const posts = await getCollection('blog');
-  return posts.map((post) => ({
-    params: { slug: post.id },
-    props: { post },
-  }));
-}
-
-const { post } = Astro.props;
-const { Content, headings } = await render(post);
-const minutes = readingTime(post.body ?? '');
+export const getStaticPaths = () => postPaths();
 ---
 
-<BlogPostLayout post={post} headings={headings} readingTime={minutes}>
-  <Content />
-</BlogPostLayout>
+<View {...Astro.props} />

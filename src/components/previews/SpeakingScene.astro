@@ -1,0 +1,805 @@
+---
+// AI speaking marker at work: record -> transcript -> pipeline -> rubric scores with evidence -> band ->
+// grammar fix -> confidence guardrail sends the uncertain criterion to a teacher.
+// Generic mock: the real EdTech product is private. All data is illustrative.
+import { getLang, fmtNum } from '../../i18n';
+const lang = getLang(Astro.url);
+const t = {
+  vi: {
+    steps: ['Chép lời', 'Phát âm', 'Chấm theo rubric', 'Kiểm tra độ tin cậy'],
+    crit: ['Trôi chảy', 'Từ vựng', 'Ngữ pháp', 'Phát âm'],
+    ev: [
+      'Nói liền mạch, ít ngập ngừng, lặp từ 2 lần.',
+      'Dùng tốt peaceful, amazing; ít cụm từ hiếm.',
+      'Sai thì ở câu "I go there since 2019".',
+      'Rõ ràng; 2 tên riêng chưa chắc chắn.',
+    ],
+    app: 'Chấm nói tự động',
+    rubric: 'Rubric v3, 4 tiêu chí',
+    queue: 'Hàng chờ giáo viên',
+    recording: 'Đang ghi âm',
+    submitted: 'Đã nộp, 1 phút 12 giây',
+    transcript: 'Bản chép lời',
+    unsure: 'phát âm chưa chắc',
+    stats: [
+      ['Số từ', '27'],
+      ['Tốc độ', '118 từ/phút'],
+      ['Ngập ngừng', '2 lần'],
+    ],
+    result: 'Kết quả chấm',
+    student: 'Học viên HV-1042',
+    band: 'Band ước tính',
+    of9: 'thang 9',
+    pending: 'Phát âm chờ giáo viên xác nhận',
+    grammar: 'Ngữ pháp',
+    guard: 'Kiểm soát độ tin cậy',
+    threshold: 'ngưỡng',
+    handoff: 'Đã gửi giáo viên nghe lại phần Phát âm',
+  },
+  en: {
+    steps: ['Transcript', 'Pronunciation', 'Rubric scoring', 'Confidence check'],
+    crit: ['Fluency', 'Vocabulary', 'Grammar', 'Pronunciation'],
+    ev: [
+      'Speaks smoothly, few hesitations, 2 repeated words.',
+      'Good use of peaceful, amazing; few less common phrases.',
+      'Wrong tense in "I go there since 2019".',
+      'Clear; 2 proper nouns uncertain.',
+    ],
+    app: 'Speaking auto-marker',
+    rubric: 'Rubric v3, 4 criteria',
+    queue: 'Teacher queue',
+    recording: 'Recording',
+    submitted: 'Submitted, 1 min 12 s',
+    transcript: 'Transcript',
+    unsure: 'unsure pronunciation',
+    stats: [
+      ['Words', '27'],
+      ['Pace', '118 wpm'],
+      ['Hesitations', '2'],
+    ],
+    result: 'Marking result',
+    student: 'Student HV-1042',
+    band: 'Estimated band',
+    of9: 'out of 9',
+    pending: 'Pronunciation awaiting teacher review',
+    grammar: 'Grammar',
+    guard: 'Confidence guardrail',
+    threshold: 'threshold',
+    handoff: 'Sent to a teacher to re-check Pronunciation',
+  },
+}[lang];
+const n1 = (v: number) => fmtNum(v, lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const n2 = (v: number) => fmtNum(v, lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const ICONS: Record<string, string> = {
+  spark: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  shield: '<path d="M12 3l7 3v5.2c0 4.4-2.9 8.1-7 9.8-4.1-1.7-7-5.4-7-9.8V6z"/><path d="M9 12l2.2 2.2L15.5 10"/>',
+  user: '<circle cx="12" cy="8" r="3.6"/><path d="M5 20.5a7 7 0 0 1 14 0"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
+};
+const icon = (n: string) =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]}</svg>`;
+
+// Transcript tokens: lc = low pronunciation confidence (proper nouns), err = the grammar error span.
+const raw = 'I really like visiting |Hoi |An. *I *go *there *since *2019, almost every summer. The old town is peaceful and the food is amazing, especially |cao |lau.';
+const tokens = raw.split(' ').map((w) => ({ w: w.replace(/^[|*]/, ''), lc: w.startsWith('|'), err: w.startsWith('*') }));
+const W0 = 500;
+const WS = 150;
+type Seg = { err: boolean; items: { w: string; lc: boolean; t: number }[] };
+const segs: Seg[] = [];
+tokens.forEach((tk, i) => {
+  const last = segs[segs.length - 1];
+  const item = { w: tk.w, lc: tk.lc, t: W0 + i * WS };
+  if (last && last.err === tk.err) last.items.push(item);
+  else segs.push({ err: tk.err, items: [item] });
+});
+
+const steps = [4600, 5200, 5800, 9200].map((at, i) => ({ t: at, name: t.steps[i] }));
+const criteria = [6.5, 7.0, 6.0, 6.5].map((v, i) => ({ name: t.crit[i], v, ev: t.ev[i] }));
+const conf = [0.91, 0.88, 0.93].map((v, i) => ({ name: t.crit[i], v: n2(v) }));
+const bars = Array.from({ length: 40 }, (_, i) => 0.3 + ((i * 37) % 13) / 18);
+---
+
+<div class:list={['sp', { 'sp--en': lang === 'en' }]}>
+  <header class="sp__top">
+    <span class="sp__logo" set:html={icon('spark')} />
+    <b class="sp__app">{t.app}</b>
+    <span class="sp__crumb">Speaking, Part 2</span>
+    <span class="sp__chip sp__chip--first"><span class="sp__ic" set:html={icon('list')} />{t.rubric}</span>
+    <span class="sp__chip sp__chip--q">
+      <span class="sp__ic" set:html={icon('user')} />{t.queue}
+      <b class="sp__swap"><i data-t="10300" data-fx="out">3</i><i data-t="10300" data-fx="pop">4</i></b>
+    </span>
+  </header>
+
+  <div class="sp__main">
+    <section class="sp__col">
+      <div class="sp__card sp__cue">
+        <p class="sp__lbl">Cue card</p>
+        <p class="sp__q">Describe a place you like to visit.</p>
+        <ul>
+          <li>where it is</li>
+          <li>how often you go there</li>
+          <li>why you like it</li>
+        </ul>
+      </div>
+
+      <div class="sp__card sp__rec">
+        <span class="sp__mic" data-t="0" data-off="4600" data-fx="state" set:html={icon('mic')} />
+        <div class="sp__wave" data-t="0" data-off="4600" data-fx="state">
+          {bars.map((h, i) => <i style={`--h:${h};--d:${(i % 8) * 0.08}s`} />)}
+        </div>
+        <code class="sp__time"><span data-t="0" data-fx="state" data-count="72" data-from="0" data-dur="4400" data-fmt="mmss">01:12</span></code>
+        <p class="sp__recst">
+          <span class="sp__live" data-t="0" data-off="4600" data-temp><i></i>{t.recording}</span>
+          <span data-t="4900" data-fx="fade">{t.submitted}</span>
+        </p>
+      </div>
+
+      <div class="sp__card sp__tr">
+        <p class="sp__lbl">
+          {t.transcript} <span class="sp__legend" data-t="5200" data-fx="fade"><u></u>{t.unsure}</span>
+        </p>
+        <p class="sp__text">
+          {
+            segs.map((s) =>
+              s.err ? (
+                <span class="sp__err" data-t="8000" data-fx="state">
+                  {s.items.map((x) => (
+                    <span data-t={x.t} data-fx="fade">{` ${x.w}`}</span>
+                  ))}
+                </span>
+              ) : (
+                s.items.map((x) =>
+                  x.lc ? (
+                    <span data-t={x.t} data-fx="fade">
+                      {' '}
+                      <span class="sp__lc" data-t="5200" data-fx="state">{x.w}</span>
+                    </span>
+                  ) : (
+                    <span data-t={x.t} data-fx="fade">{` ${x.w}`}</span>
+                  ),
+                )
+              ),
+            )
+          }
+        </p>
+        <dl class="sp__stats" data-t="4900" data-fx="fade">
+          {
+            t.stats.map(([k, v]) => (
+              <div>
+                <dt>{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))
+          }
+        </dl>
+      </div>
+    </section>
+
+    <section class="sp__card sp__res">
+      <div class="sp__rh">
+        <b>{t.result}</b>
+        <span>{t.student}</span>
+      </div>
+
+      <ol class="sp__steps">
+        {
+          steps.map((s, i) => (
+            <li data-t={s.t} data-fx="state">
+              <span class="sp__dot">
+                <span class="sp__n">{i + 1}</span>
+                <span class="sp__ok" set:html={icon('check')} />
+              </span>
+              {s.name}
+            </li>
+          ))
+        }
+      </ol>
+
+      <div class="sp__grid">
+        <ul class="sp__crit">
+          {
+            criteria.map((c, i) => (
+              <li data-t={6000 + i * 200}>
+                <span class="sp__cn">{c.name}</span>
+                <span class="sp__bar">
+                  <i data-t={6100 + i * 200} data-fx="grow" style={`--w:${c.v / 9}`} />
+                </span>
+                <b>{n1(c.v)}</b>
+                <small>{c.ev}</small>
+              </li>
+            ))
+          }
+        </ul>
+        <div class="sp__band" data-t="7000" data-fx="pop">
+          <small>{t.band}</small>
+          <b data-t="7000" data-fx="state" data-count="6.5" data-from="0" data-dur="900" data-fmt="dec">{n1(6.5)}</b>
+          <span>{t.of9}</span>
+          <em data-t="10300" data-fx="fade">{t.pending}</em>
+        </div>
+      </div>
+
+      <div class="sp__fix" data-t="8000">
+        <span class="sp__tag">{t.grammar}</span>
+        <p>
+          <s>I go there since 2019</s>
+          <span class="sp__arrow">→</span>
+          <b>I have been going there since 2019</b>
+        </p>
+      </div>
+
+      <div class="sp__guard" data-t="9200">
+        <p class="sp__gh"><span class="sp__ic" set:html={icon('shield')} />{t.guard}</p>
+        <div class="sp__meter">
+          <span class="sp__mn">{t.crit[3]}</span>
+          <span class="sp__track">
+            <i data-t="9500" data-fx="grow" style="--w:0.58"></i>
+            <span class="sp__thr" style="--x:0.7"><small>{t.threshold} {n2(0.7)}</small></span>
+          </span>
+          <b>{n2(0.58)}</b>
+        </div>
+        <p class="sp__others">
+          {
+            conf.map((c) => (
+              <span>
+                <span class="sp__ic" set:html={icon('check')} />
+                {c.name} {c.v}
+              </span>
+            ))
+          }
+        </p>
+        <p class="sp__handoff" data-t="10300" data-fx="pop">
+          <span class="sp__ic" set:html={icon('user')} />{t.handoff}
+        </p>
+      </div>
+    </section>
+  </div>
+</div>
+
+<style>
+  .sp {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-rows: 3.4em 1fr;
+    background: var(--tint);
+    color: var(--ink);
+  }
+  .sp__ic {
+    display: inline-flex;
+    width: 1.15em;
+    height: 1.15em;
+    flex: none;
+  }
+  .sp__ic :global(svg),
+  .sp__logo :global(svg),
+  .sp__mic :global(svg),
+  .sp__ok :global(svg) {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* App bar */
+  .sp__top {
+    display: flex;
+    align-items: center;
+    gap: 0.8em;
+    padding: 0 7.6em 0 1.4em; /* room for the floating "Minh hoạ" tag */
+    background: #fff;
+    border-bottom: 1px solid var(--line);
+  }
+  .sp__logo {
+    width: 1.9em;
+    height: 1.9em;
+    padding: 0.4em;
+    border-radius: 0.55em;
+    background: var(--sea);
+    color: #fff;
+    flex: none;
+  }
+  .sp__app {
+    font: 700 1.05em/1 var(--font-display);
+    color: var(--sea-deep);
+  }
+  .sp__crumb {
+    font-size: 0.82em;
+    color: var(--ink-muted);
+    padding-left: 0.8em;
+    border-left: 1px solid var(--line);
+  }
+  .sp__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45em;
+    padding: 0.4em 0.75em;
+    border-radius: 99em;
+    border: 1px solid var(--line);
+    font-size: 0.76em;
+    color: var(--ink-muted);
+    white-space: nowrap;
+  }
+  .sp__chip--first {
+    margin-left: auto;
+  }
+  .sp__chip--q {
+    color: var(--sea-deep);
+    background: var(--sky-soft);
+    border-color: transparent;
+  }
+  .sp__swap {
+    display: inline-grid;
+    min-width: 1.5em;
+    height: 1.5em;
+    place-items: center;
+    border-radius: 99em;
+    background: var(--sea);
+    color: #fff;
+    font: 700 0.95em/1 var(--font-mono);
+  }
+  .sp__swap i {
+    grid-area: 1 / 1;
+    font-style: normal;
+  }
+
+  /* Layout */
+  .sp__main {
+    display: grid;
+    grid-template-columns: 24.5em 1fr;
+    gap: 1.1em;
+    padding: 1.1em 1.3em 1.3em;
+    min-height: 0;
+  }
+  .sp__col {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9em;
+    min-height: 0;
+  }
+  .sp__card {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 0.9em;
+    box-shadow:
+      0 0.06em 0.15em rgb(19 38 58 / 0.05),
+      0 0.9em 2em -1.4em rgb(11 79 156 / 0.3);
+  }
+  .sp__lbl {
+    margin: 0 0 0.45em;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font: 600 0.74em/1 var(--font-sans);
+    color: var(--ink-muted);
+  }
+
+  /* Cue card */
+  .sp__cue {
+    padding: 0.9em 1.1em 0.8em;
+  }
+  .sp__q {
+    margin: 0 0 0.4em;
+    font: 700 1.2em/1.25 var(--font-display);
+    color: var(--sea-deep);
+  }
+  .sp__cue ul {
+    margin: 0;
+    padding-left: 1.1em;
+    font-size: 0.84em;
+    color: var(--ink-muted);
+    line-height: 1.5;
+  }
+
+  /* Recorder */
+  .sp__rec {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 0.4em 0.8em;
+    padding: 0.8em 1em;
+  }
+  .sp__mic {
+    width: 2.5em;
+    height: 2.5em;
+    padding: 0.6em;
+    border-radius: 50%;
+    background: var(--tint);
+    color: var(--ink-muted);
+    position: relative;
+  }
+  .sp__mic.on {
+    background: var(--wa);
+    color: #fff;
+    box-shadow: 0 0 0 0.35em var(--wa-soft);
+  }
+  .sp__wave {
+    display: flex;
+    align-items: center;
+    gap: 0.14em;
+    height: 2.4em;
+  }
+  .sp__wave i {
+    flex: 1;
+    height: calc(var(--h) * 100%);
+    border-radius: 99em;
+    background: var(--line);
+    transform: scaleY(0.4);
+  }
+  .sp__wave.on i {
+    background: linear-gradient(var(--sky), var(--sea));
+    animation: pv-wave 0.7s ease-in-out var(--d) infinite;
+  }
+  .sp__time {
+    font: 600 0.95em/1 var(--font-mono);
+    color: var(--ink);
+  }
+  .sp__recst {
+    grid-column: 1 / -1;
+    margin: 0;
+    position: relative;
+    min-height: 1.3em;
+    font-size: 0.76em;
+    color: var(--ink-muted);
+  }
+  .sp__live {
+    position: absolute;
+    left: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45em;
+    color: var(--wa);
+    font-weight: 600;
+  }
+  .sp__live i {
+    width: 0.6em;
+    height: 0.6em;
+    border-radius: 50%;
+    background: currentColor;
+    animation: pv-pulse 1s ease-in-out infinite;
+  }
+
+  /* Transcript */
+  .sp__tr {
+    flex: 1;
+    min-height: 0;
+    padding: 0.9em 1.1em;
+    display: flex;
+    flex-direction: column;
+  }
+  .sp__stats {
+    margin: auto 0 0;
+    padding-top: 0.7em;
+    border-top: 1px solid var(--line);
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    justify-content: space-between;
+  }
+  .sp__stats dt {
+    font-size: 0.7em;
+    color: var(--ink-muted);
+  }
+  .sp__stats dd {
+    margin: 0.15em 0 0;
+    font: 600 0.86em/1 var(--font-mono);
+    color: var(--sea-deep);
+  }
+  .sp__legend {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    font-weight: 400;
+  }
+  .sp__legend u {
+    width: 1.6em;
+    border-bottom: 0.16em dotted var(--tle);
+  }
+  .sp__text {
+    margin: 0;
+    font-size: 0.98em;
+    line-height: 1.65;
+  }
+  .sp__lc.on,
+  :global(.pv:not(.pv--run)) .sp__lc {
+    text-decoration: underline dotted var(--tle);
+    text-decoration-thickness: 0.14em;
+    text-underline-offset: 0.22em;
+    color: var(--tle);
+  }
+  .sp__err.on,
+  :global(.pv:not(.pv--run)) .sp__err {
+    background: var(--wa-soft);
+    box-shadow: inset 0 -0.12em 0 var(--wa);
+    border-radius: 0.2em;
+  }
+
+  /* Results */
+  .sp__res {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0.85em;
+    padding: 1em 1.2em 1.1em;
+    min-height: 0;
+  }
+  .sp__rh {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  .sp__rh b {
+    font: 700 1.15em/1 var(--font-display);
+    color: var(--sea-deep);
+  }
+  .sp__rh span {
+    font: 400 0.76em/1 var(--font-mono);
+    color: var(--ink-muted);
+  }
+  .sp__steps {
+    list-style: none;
+    margin: 0;
+    padding: 0.55em 0.7em;
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    justify-content: space-between;
+    gap: 0.6em;
+    border-radius: 0.7em;
+    background: var(--tint);
+  }
+  .sp__steps li {
+    display: flex;
+    align-items: center;
+    gap: 0.45em;
+    font-size: 0.78em;
+    color: var(--ink-muted);
+    white-space: nowrap;
+  }
+  .sp__dot {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 1.55em;
+    height: 1.55em;
+    border-radius: 50%;
+    border: 1px solid var(--line-strong);
+    background: #fff;
+    font: 600 0.85em/1 var(--font-mono);
+  }
+  .sp__ok {
+    position: absolute;
+    inset: 0.28em;
+    opacity: 0;
+  }
+  .sp__steps li.on,
+  :global(.pv:not(.pv--run)) .sp__steps li {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .sp__steps li.on .sp__dot,
+  :global(.pv:not(.pv--run)) .sp__steps .sp__dot {
+    background: var(--pass);
+    border-color: var(--pass);
+    color: #fff;
+  }
+  .sp__steps li.on .sp__n,
+  :global(.pv:not(.pv--run)) .sp__steps .sp__n {
+    opacity: 0;
+  }
+  .sp__steps li.on .sp__ok,
+  :global(.pv:not(.pv--run)) .sp__steps .sp__ok {
+    opacity: 1;
+  }
+
+  .sp__grid {
+    display: grid;
+    grid-template-columns: 1fr 9.5em;
+    gap: 1em;
+    align-items: stretch;
+  }
+  .sp__crit {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.55em;
+  }
+  .sp__crit li {
+    display: grid;
+    grid-template-columns: 5.6em 1fr 2.2em;
+    align-items: center;
+    column-gap: 0.7em;
+  }
+  .sp__cn {
+    font-size: 0.86em;
+    font-weight: 600;
+  }
+  .sp__bar {
+    height: 0.5em;
+    border-radius: 99em;
+    background: var(--tint);
+    overflow: hidden;
+  }
+  .sp__bar i {
+    display: block;
+    height: 100%;
+    width: calc(var(--w) * 100%);
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--sky), var(--sea));
+  }
+  .sp__crit b {
+    font: 700 0.95em/1 var(--font-mono);
+    color: var(--sea-deep);
+    text-align: right;
+  }
+  .sp__crit small {
+    grid-column: 1 / -1;
+    margin-top: 0.15em;
+    font-size: 0.72em;
+    color: var(--ink-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sp__band {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.15em;
+    padding: 0.8em 0.6em;
+    border-radius: 0.8em;
+    background: linear-gradient(160deg, var(--sea), var(--sea-deep));
+    color: #fff;
+    text-align: center;
+  }
+  .sp__band small {
+    font-size: 0.74em;
+    color: #cfe0f2;
+  }
+  .sp__band b {
+    font: 760 3.4em/1 var(--font-display);
+    letter-spacing: -0.02em;
+  }
+  .sp__band span {
+    font-size: 0.72em;
+    color: #cfe0f2;
+  }
+  .sp__band em {
+    margin-top: 0.45em;
+    padding: 0.35em 0.6em;
+    border-radius: 0.5em;
+    background: rgb(255 255 255 / 0.14);
+    font: 500 0.68em/1.3 var(--font-sans);
+    font-style: normal;
+  }
+
+  .sp__fix {
+    display: flex;
+    align-items: center;
+    gap: 0.8em;
+    padding: 0.7em 0.9em;
+    border-radius: 0.7em;
+    border: 1px solid var(--line);
+    background: #fff;
+  }
+  .sp__tag {
+    flex: none;
+    padding: 0.35em 0.6em;
+    border-radius: 0.4em;
+    background: var(--wa-soft);
+    color: var(--wa);
+    font: 700 0.72em/1 var(--font-sans);
+  }
+  .sp__fix p {
+    margin: 0;
+    font-size: 0.86em;
+    display: flex;
+    align-items: baseline;
+    gap: 0.5em;
+    flex-wrap: wrap;
+  }
+  .sp__fix s {
+    color: var(--ink-muted);
+  }
+  .sp__arrow {
+    color: var(--line-strong);
+  }
+  .sp__fix b {
+    color: var(--pass-strong);
+  }
+
+  .sp__guard {
+    padding: 0.85em 1em 0.9em;
+    border-radius: 0.8em;
+    border: 1px solid #b9e3f0;
+    background: var(--sky-soft);
+  }
+  .sp__gh {
+    margin: 0 0 0.6em;
+    display: flex;
+    align-items: center;
+    gap: 0.45em;
+    font: 700 0.9em/1 var(--font-sans);
+    color: var(--sea-deep);
+  }
+  .sp__meter {
+    display: grid;
+    grid-template-columns: 5.6em 1fr 2.2em;
+    align-items: center;
+    column-gap: 0.7em;
+  }
+  .sp__mn {
+    font-size: 0.86em;
+    font-weight: 600;
+  }
+  /* "Pronunciation" is wider than "Phát âm". */
+  .sp--en .sp__crit li,
+  .sp--en .sp__meter {
+    grid-template-columns: 6.6em 1fr 2.2em;
+  }
+  .sp__track {
+    position: relative;
+    height: 0.7em;
+    border-radius: 99em;
+    background: #fff;
+    box-shadow: inset 0 0 0 1px #b9e3f0;
+  }
+  .sp__track i {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: calc(var(--w) * 100%);
+    border-radius: inherit;
+    background: linear-gradient(90deg, #e0a03a, var(--tle));
+  }
+  .sp__thr {
+    position: absolute;
+    left: calc(var(--x) * 100%);
+    top: -0.35em;
+    bottom: -0.35em;
+    width: 0.14em;
+    background: var(--ink);
+    border-radius: 99em;
+  }
+  .sp__thr small {
+    position: absolute;
+    bottom: calc(100% + 0.2em);
+    left: 50%;
+    transform: translateX(-50%);
+    font: 500 0.66em/1 var(--font-mono);
+    color: var(--ink-muted);
+    white-space: nowrap;
+  }
+  .sp__meter b {
+    font: 700 0.95em/1 var(--font-mono);
+    color: var(--tle);
+    text-align: right;
+  }
+  .sp__others {
+    margin: 0.6em 0 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4em 1em;
+    font-size: 0.74em;
+    color: var(--ink-muted);
+  }
+  .sp__others > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+  }
+  .sp__others .sp__ic {
+    color: var(--pass);
+  }
+  .sp__handoff {
+    margin: 0.65em 0 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+    padding: 0.5em 0.85em;
+    border-radius: 99em;
+    background: var(--sea);
+    color: #fff;
+    font: 600 0.84em/1 var(--font-sans);
+  }
+</style>

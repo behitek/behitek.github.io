@@ -1,26 +1,19 @@
 import rss from '@astrojs/rss';
 import { getCollection } from 'astro:content';
-import { SITE } from '@utils/constants';
+import type { APIContext } from 'astro';
 
-export async function GET(context: any) {
-  const posts = await getCollection('blog', ({ data }) => {
-    return data.draft !== true;
-  });
-
-  const sortedPosts = posts.sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
-
+export async function GET(context: APIContext) {
+  const posts = (await getCollection('blog', (p) => !p.data.draft)).sort((a, b) => +b.data.date - +a.data.date);
   return rss({
-    title: SITE.title,
-    description: SITE.description.vi,
-    site: context.site,
-    items: sortedPosts.map((post) => ({
-      title: post.data.title,
-      description: post.data.description,
-      pubDate: post.data.date,
-      link: `/blog/${post.id}/`,
-      categories: [post.data.category, ...post.data.tags],
-      author: post.data.author,
+    title: 'behitek blog',
+    description: 'AI, RAG, Python và xây sản phẩm web, bởi Hiếu Nguyễn.',
+    site: context.site!,
+    items: posts.map((p) => ({
+      title: p.data.title,
+      description: p.data.description,
+      pubDate: p.data.date,
+      link: `/blog/${p.id}/`,
+      categories: [p.data.category, ...p.data.tags],
     })),
-    customData: `<language>en-us</language>`,
   });
 }

@@ -1,0 +1,744 @@
+---
+// Internal knowledge assistant (fictional company, no client branding: the real project is confidential).
+// Story: question -> visible retrieval trace (0 LLM calls while searching) -> sources with scores ->
+// answer with citations -> the cited passage -> a second question with no source: the agent says so instead of guessing.
+import { getLang, fmtNum } from '../../i18n';
+const lang = getLang(Astro.url);
+const t = {
+  vi: {
+    steps: ['Hiểu câu hỏi', 'Câu hỏi giả định', 'Vector + BM25', 'Xếp hạng lại'],
+    sources: [
+      { name: 'Quy chế nhân sự 2025', where: 'Điều 14, trang 14' },
+      { name: 'Sổ tay nhân viên', where: 'Mục 3.2' },
+      { name: 'Video hội nhập', where: 'Phút 12:40' },
+    ],
+    answer: [
+      'Nghỉ phép từ 4 ngày làm việc trở lên cần Trưởng bộ phận duyệt trước, sau đó phòng Nhân sự xác nhận',
+      '. Đơn gửi qua hệ thống trước ít nhất 5 ngày làm việc, trừ trường hợp ốm đau có giấy tờ',
+    ],
+    rules: ['Chỉ trả lời từ kho tài liệu', 'Mỗi ý phải có trích dẫn', 'Không đủ căn cứ thì nói không biết'],
+    docs: [
+      ['pdf', 'PDF', 'Quy chế, quy định', '214'],
+      ['doc', 'DOCX', 'Sổ tay, quy trình', '380'],
+      ['xls', 'XLSX', 'Biểu mẫu', '96'],
+      ['mp4', 'MP4', 'Video đào tạo', '41'],
+      ['img', 'ẢNH', 'Sơ đồ, bản scan', '509'],
+    ],
+    brand: 'Tri thức nội bộ',
+    nav: ['Hỏi đáp', 'Kho tài liệu', 'Bảng đo chất lượng', 'Nhật ký trả lời'],
+    indexed: 'Đã lập chỉ mục',
+    foot: '1.240 tài liệu · cập nhật 2 giờ trước',
+    q1: 'Nghỉ phép quá 3 ngày thì cần ai duyệt?',
+    trace: 'Các bước tìm kiếm',
+    calls: '0 lời gọi LLM',
+    meta: 'Trả lời trong 1,4 giây · 2 nguồn được trích',
+    q2: 'Công ty có hỗ trợ tiền gửi xe không?',
+    noTitle: 'Không tìm thấy căn cứ trong kho tài liệu.',
+    noBody: 'Tôi không trả lời khi không có nguồn. Bạn có thể hỏi phòng Hành chính.',
+    topMatch: 'khớp cao nhất 0,31',
+    composer: 'Hỏi về quy chế, quy trình, biểu mẫu…',
+    send: 'Gửi',
+    guard: 'Kiểm soát của trợ lý',
+    quoteH: '[1] Quy chế nhân sự 2025 · Điều 14',
+    quote: '"Người lao động nghỉ phép năm từ 04 ngày làm việc trở lên phải được <mark>Trưởng bộ phận phê duyệt</mark> trước khi chuyển <mark>phòng Nhân sự xác nhận</mark>."',
+    latest: 'Câu trả lời gần nhất',
+    m: [
+      ['Nguồn trích', '2'],
+      ['Thời gian', '1,4 s'],
+      ['Gọi LLM khi tìm', '0'],
+      ['Chi phí', '≈ 110 đ'],
+    ],
+  },
+  en: {
+    steps: ['Parse question', 'Hypothetical Qs', 'Vector + BM25', 'Rerank'],
+    sources: [
+      { name: 'HR policy 2025', where: 'Article 14, page 14' },
+      { name: 'Employee handbook', where: 'Section 3.2' },
+      { name: 'Onboarding video', where: 'At 12:40' },
+    ],
+    answer: [
+      'Leave of 4 or more working days needs your department head’s approval first, then HR confirmation',
+      '. File it in the system at least 5 working days ahead, except sick leave with paperwork',
+    ],
+    rules: ['Answer only from the docs', 'Every point needs a citation', 'No solid source: say “I don’t know”'],
+    docs: [
+      ['pdf', 'PDF', 'Policies, rules', '214'],
+      ['doc', 'DOCX', 'Handbooks, processes', '380'],
+      ['xls', 'XLSX', 'Forms', '96'],
+      ['mp4', 'MP4', 'Training videos', '41'],
+      ['img', 'IMG', 'Diagrams, scans', '509'],
+    ],
+    brand: 'Internal knowledge',
+    nav: ['Ask', 'Documents', 'Quality dashboard', 'Answer log'],
+    indexed: 'Indexed',
+    foot: '1,240 documents · updated 2 hours ago',
+    q1: 'Who approves leave over 3 days?',
+    trace: 'Search steps',
+    calls: '0 LLM calls',
+    meta: 'Answered in 1.4 s · 2 sources cited',
+    q2: 'Does the company pay for parking?',
+    noTitle: 'No supporting source in the documents.',
+    noBody: 'I don’t answer without a source. You could ask the Administration office.',
+    topMatch: 'top match 0.31',
+    composer: 'Ask about policies, processes, forms…',
+    send: 'Send',
+    guard: 'Assistant guardrails',
+    quoteH: '[1] HR policy 2025 · Article 14',
+    quote: '"Employees taking 4 or more working days of annual leave must be <mark>approved by the department head</mark> before it goes to <mark>HR for confirmation</mark>."',
+    latest: 'Latest answer',
+    m: [
+      ['Sources cited', '2'],
+      ['Time', '1.4 s'],
+      ['Search LLM calls', '0'],
+      ['Cost', '≈ 110 VND'],
+    ],
+  },
+}[lang];
+const steps = [2300, 2750, 3200, 3650].map((at, i) => ({ t: at, name: t.steps[i], ms: ['12 ms', '38 ms', '41 ms', '96 ms'][i] }));
+const sources = [
+  { t: 4300, kind: 'PDF', cls: 'pdf', ...t.sources[0], score: 0.92 },
+  { t: 4500, kind: 'DOCX', cls: 'doc', ...t.sources[1], score: 0.87 },
+  { t: 4700, kind: 'MP4', cls: 'mp4', ...t.sources[2], score: 0.71 },
+];
+const answer: (string | { cite: number })[] = [
+  ...t.answer[0].split(' '),
+  { cite: 1 },
+  ...t.answer[1].split(' '),
+  { cite: 2 },
+  '.',
+];
+const A0 = 5700;
+const STEP = 58;
+const AEND = A0 + answer.length * STEP;
+const Q2 = 10000;
+const REFUSE = 10900;
+const rules = t.rules;
+const docs = t.docs;
+const score = (n: number) => fmtNum(n, lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+---
+
+<div class="kb">
+  <aside class="kb__side">
+    <p class="kb__brand">
+      <span class="kb__logo">
+        <svg viewBox="0 0 24 24"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z"></path><path d="M8 7h7M8 11h5"></path></svg>
+      </span>
+      {t.brand}
+    </p>
+    <nav class="kb__nav">
+      <span class="is-on">
+        <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+        {t.nav[0]}
+      </span>
+      <span>
+        <svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"></path></svg>
+        {t.nav[1]}
+      </span>
+      <span>
+        <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>
+        {t.nav[2]}
+      </span>
+      <span>
+        <svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"></path></svg>
+        {t.nav[3]}
+      </span>
+    </nav>
+    <p class="kb__sh">{t.indexed}</p>
+    <ul class="kb__docs">
+      {
+        docs.map(([c, k, n, v]) => (
+          <li>
+            <span class:list={['kb__k', `kb__k--${c}`]}>{k}</span>
+            {n}
+            <em>{v}</em>
+          </li>
+        ))
+      }
+    </ul>
+    <p class="kb__foot">{t.foot}</p>
+  </aside>
+
+  <section class="kb__main">
+    <p class="kb__q"><span data-t="200" data-fx="state" data-type data-speed="42">{t.q1}</span></p>
+
+    <div class="kb__trace">
+      <p class="kb__trace-h">{t.trace} <b>{t.calls}</b></p>
+      <ol>
+        {
+          steps.map((s) => (
+            <li data-t={s.t} data-fx="state">
+              <svg viewBox="0 0 24 24">
+                <path d="M20 6 9 17l-5-5" />
+              </svg>
+              <b>{s.name}</b>
+              <small>{s.ms}</small>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+
+    <ol class="kb__src">
+      {
+        sources.map((s, i) => (
+          <li data-t={s.t} data-fx="pop" class:list={{ 'kb__src--hit': i === 0 }}>
+            <p>
+              <span class:list={['kb__k', `kb__k--${s.cls}`]}>{s.kind}</span>
+              <code>[{i + 1}]</code>
+            </p>
+            <b>{s.name}</b>
+            <small>{s.where}</small>
+            <span class="kb__score">
+              <i data-t={s.t + 150} data-fx="grow" style={`--w:${s.score}`} />
+              <code>{score(s.score)}</code>
+            </span>
+          </li>
+        ))
+      }
+    </ol>
+
+    <article class="kb__a" data-t={A0 - 200} data-fx="fade">
+      <span class="kb__bot">
+        <svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"></path></svg>
+      </span>
+      <div>
+        <p class="kb__ans">
+          {
+            answer.map((w, i) =>
+              typeof w === 'string' ? (
+                <span data-t={A0 + i * STEP} data-fx="fade">
+                  {w.startsWith('.') || i === 0 ? w : ` ${w}`}
+                </span>
+              ) : (
+                <sup class:list={['kb__cite', { 'kb__cite--hit': w.cite === 1 }]} data-t={A0 + i * STEP} data-fx="pop">
+                  {w.cite}
+                </sup>
+              ),
+            )
+          }
+        </p>
+        <p class="kb__meta" data-t={AEND + 200} data-fx="fade">{t.meta}</p>
+      </div>
+    </article>
+
+    <p class="kb__q kb__q--2" data-t={Q2}>{t.q2}</p>
+    <article class="kb__no" data-t={REFUSE} data-fx="pop">
+      <svg viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 8v4M12 16h.01"></path></svg>
+      <div>
+        <b>{t.noTitle}</b>
+        <p>{t.noBody}</p>
+      </div>
+      <code>{t.topMatch}</code>
+    </article>
+
+    <p class="kb__composer"><span>{t.composer}</span><b>{t.send}</b></p>
+  </section>
+
+  <aside class="kb__rail">
+    <p class="kb__rh">{t.guard}</p>
+    <ul class="kb__rules">
+      {
+        rules.map((r, i) => (
+          <li class:list={{ 'kb__rule--last': i === 2 }} data-t={i === 2 ? REFUSE : 0} data-fx="state">
+            <span>{r}</span>
+            <i class="kb__sw" />
+          </li>
+        ))
+      }
+    </ul>
+
+    <div class="kb__quote" data-t={AEND + 500} data-fx="pop">
+      <p class="kb__qh">{t.quoteH}</p>
+      <p><Fragment set:html={t.quote} /></p>
+    </div>
+
+    <p class="kb__rh kb__rh--2">{t.latest}</p>
+    <dl class="kb__m">
+      {
+        t.m.map(([k, v], i) => (
+          <div data-t={AEND + 800 + i * 100} data-fx="fade">
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))
+      }
+    </dl>
+  </aside>
+</div>
+
+<style>
+  .kb {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: 12.5em 1fr 15.5em;
+    background: #fff;
+    font-size: 0.98em;
+  }
+  .kb svg {
+    display: block;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* Sidebar */
+  .kb__side {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5em;
+    padding: 1em 0.8em;
+    background: var(--tint);
+    border-right: 1px solid var(--line);
+    font-size: 0.8em;
+  }
+  .kb__brand {
+    margin: 0 0 0.6em;
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    font: 760 1.1em/1.2 var(--font-display);
+    color: var(--sea-deep);
+  }
+  .kb__logo {
+    display: grid;
+    place-items: center;
+    width: 1.9em;
+    height: 1.9em;
+    border-radius: 0.55em;
+    background: var(--sea);
+    color: #fff;
+  }
+  .kb__logo svg {
+    width: 1.15em;
+    height: 1.15em;
+  }
+  .kb__nav {
+    display: grid;
+    gap: 0.15em;
+  }
+  .kb__nav span {
+    display: flex;
+    align-items: center;
+    gap: 0.55em;
+    padding: 0.5em 0.6em;
+    border-radius: 0.6em;
+    color: var(--ink-muted);
+  }
+  .kb__nav svg {
+    width: 1.15em;
+    height: 1.15em;
+  }
+  .kb__nav .is-on {
+    background: #fff;
+    color: var(--sea);
+    font-weight: 700;
+    box-shadow: 0 0.2em 0.8em -0.4em rgb(11 79 156 / 0.35);
+  }
+  .kb__sh {
+    margin: 0.8em 0 0;
+    font-size: 0.85em;
+    font-weight: 600;
+    color: var(--ink-muted);
+  }
+  .kb__docs {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-size: 0.92em;
+  }
+  .kb__docs li {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    padding: 0.38em 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .kb__docs em {
+    margin-left: auto;
+    font-style: normal;
+    font-family: var(--font-mono);
+    color: var(--ink-muted);
+  }
+  .kb__foot {
+    margin: auto 0 0;
+    font-size: 0.85em;
+    color: var(--ink-muted);
+  }
+  .kb__k {
+    flex: none;
+    min-width: 3.3em;
+    padding: 0.4em 0.35em;
+    border-radius: 0.35em;
+    font: 700 0.64em/1 var(--font-mono);
+    text-align: center;
+    color: #fff;
+    background: var(--ink-muted);
+  }
+  .kb__k--pdf {
+    background: #c4302b;
+  }
+  .kb__k--doc {
+    background: var(--sea);
+  }
+  .kb__k--xls {
+    background: var(--pass-strong);
+  }
+  .kb__k--mp4 {
+    background: #6d28d9;
+  }
+  .kb__k--img {
+    background: var(--ngoc);
+  }
+
+  /* Main thread */
+  .kb__main {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8em;
+    padding: 1.1em 1.2em 0.9em;
+    min-width: 0;
+  }
+  .kb__q {
+    align-self: flex-end;
+    margin: 0;
+    max-width: 85%;
+    min-height: 2.5em;
+    padding: 0.6em 1em;
+    border-radius: 1em 1em 0.25em 1em;
+    background: var(--sea);
+    color: #fff;
+    font-size: 0.92em;
+  }
+  .kb__q--2 {
+    min-height: 0;
+  }
+  .kb__trace-h {
+    margin: 0 0 0.35em;
+    font-size: 0.7em;
+    color: var(--ink-muted);
+  }
+  .kb__trace-h b {
+    margin-left: 0.4em;
+    padding: 0.2em 0.6em;
+    border-radius: 99em;
+    background: var(--pass-soft);
+    color: var(--pass-strong);
+  }
+  .kb__trace ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.4em;
+  }
+  .kb__trace li {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 0.4em;
+    align-items: center;
+    padding: 0.45em 0.6em;
+    border-radius: 0.6em;
+    border: 1px dashed var(--line-strong);
+    color: var(--ink-muted);
+    font-size: 0.72em;
+  }
+  .kb__trace li svg {
+    grid-row: span 2;
+    width: 1.2em;
+    height: 1.2em;
+    stroke-width: 3;
+    opacity: 0.3;
+  }
+  .kb__trace b {
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .kb__trace small {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+    opacity: 0;
+  }
+  .kb__trace li.on,
+  :global(.pv:not(.pv--run)) .kb__trace li {
+    border: 1px solid var(--sky);
+    background: var(--sky-soft);
+    color: var(--sea-deep);
+  }
+  .kb__trace li.on svg,
+  .kb__trace li.on small,
+  :global(.pv:not(.pv--run)) .kb__trace li svg,
+  :global(.pv:not(.pv--run)) .kb__trace small {
+    opacity: 1;
+  }
+  .kb__trace li.on svg,
+  :global(.pv:not(.pv--run)) .kb__trace li svg {
+    color: var(--pass);
+  }
+
+  .kb__src {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.5em;
+  }
+  .kb__src li {
+    padding: 0.65em 0.75em;
+    border: 1px solid var(--line);
+    border-radius: 0.7em;
+    font-size: 0.72em;
+    min-width: 0;
+  }
+  .kb__src p {
+    margin: 0 0 0.35em;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .kb__src p code {
+    font: 700 0.95em/1 var(--font-mono);
+    color: var(--sea);
+  }
+  .kb__src b {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .kb__src small {
+    color: var(--ink-muted);
+  }
+  .kb__score {
+    display: flex;
+    align-items: center;
+    gap: 0.45em;
+    margin-top: 0.35em;
+  }
+  .kb__score i {
+    flex: 1;
+    height: 0.4em;
+    border-radius: 99em;
+    background: linear-gradient(90deg, var(--sky) calc(var(--w) * 100%), var(--line) 0);
+  }
+  .kb__score code {
+    font: 600 0.92em/1 var(--font-mono);
+    color: var(--sea);
+  }
+  :global(.pv--run) .kb:has(.kb__quote.on) .kb__src--hit,
+  :global(.pv:not(.pv--run)) .kb__src--hit {
+    border-color: var(--sky);
+    background: var(--sky-soft);
+    box-shadow: 0 0 0 0.25em rgb(23 169 209 / 0.18);
+  }
+
+  .kb__a {
+    display: flex;
+    gap: 0.7em;
+    padding: 0.75em 0.9em;
+    border-radius: 0.25em 1em 1em 1em;
+    background: var(--tint);
+  }
+  .kb__bot,
+  .kb__no > svg {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 1.9em;
+    height: 1.9em;
+    border-radius: 0.6em;
+    background: var(--ngoc);
+    color: #fff;
+  }
+  .kb__bot svg {
+    width: 1.1em;
+    height: 1.1em;
+  }
+  .kb__ans {
+    margin: 0;
+    font-size: 0.94em;
+    line-height: 1.5;
+  }
+  .kb__cite {
+    display: inline-grid;
+    place-items: center;
+    width: 1.45em;
+    height: 1.45em;
+    margin-left: 0.2em;
+    border-radius: 0.35em;
+    background: var(--sea);
+    color: #fff;
+    font: 700 0.66em/1 var(--font-mono);
+    vertical-align: super;
+  }
+  :global(.pv--run) .kb:has(.kb__quote.on) .kb__cite--hit,
+  :global(.pv:not(.pv--run)) .kb__cite--hit {
+    background: var(--sky);
+    box-shadow: 0 0 0 0.3em rgb(23 169 209 / 0.3);
+  }
+  .kb__meta {
+    margin: 0.35em 0 0;
+    font-size: 0.68em;
+    color: var(--ink-muted);
+  }
+
+  .kb__no {
+    display: flex;
+    align-items: center;
+    gap: 0.7em;
+    padding: 0.65em 0.9em;
+    border-radius: 0.25em 1em 1em 1em;
+    border: 1px solid #f1d39a;
+    background: var(--tle-soft);
+    font-size: 0.86em;
+  }
+  .kb__no > svg {
+    background: var(--tle);
+    padding: 0.35em;
+    box-sizing: border-box;
+  }
+  .kb__no b {
+    color: var(--tle);
+  }
+  .kb__no p {
+    margin: 0.1em 0 0;
+    color: var(--ink);
+  }
+  .kb__no code {
+    margin-left: auto;
+    flex: none;
+    font: 600 0.82em/1 var(--font-mono);
+    color: var(--tle);
+    padding: 0.35em 0.55em;
+    border-radius: 0.4em;
+    background: #fff;
+  }
+  .kb__composer {
+    margin: auto 0 0;
+    display: flex;
+    align-items: center;
+    padding: 0.35em 0.35em 0.35em 1em;
+    border: 1px solid var(--line);
+    border-radius: 99em;
+    font-size: 0.76em;
+    color: var(--ink-muted);
+  }
+  .kb__composer b {
+    margin-left: auto;
+    padding: 0.45em 1.1em;
+    border-radius: 99em;
+    background: var(--sea);
+    color: #fff;
+  }
+
+  /* Control rail */
+  .kb__rail {
+    padding: 1em 0.9em;
+    border-left: 1px solid var(--line);
+    background: linear-gradient(180deg, #fff, var(--tint));
+    display: flex;
+    flex-direction: column;
+    gap: 0.55em;
+    font-size: 0.78em;
+  }
+  .kb__rh {
+    margin: 0;
+    font: 700 0.95em/1.2 var(--font-sans);
+    color: var(--sea);
+  }
+  .kb__rh--2 {
+    margin-top: 0.4em;
+  }
+  .kb__rules {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.35em;
+  }
+  .kb__rules li {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    padding: 0.5em 0.6em;
+    border: 1px solid var(--line);
+    border-radius: 0.6em;
+    background: #fff;
+    font-size: 0.9em;
+    line-height: 1.3;
+  }
+  .kb__sw {
+    flex: none;
+    margin-left: auto;
+    position: relative;
+    width: 2.2em;
+    height: 1.25em;
+    border-radius: 99em;
+    background: var(--pass);
+  }
+  .kb__sw::after {
+    content: '';
+    position: absolute;
+    top: 0.18em;
+    right: 0.18em;
+    width: 0.9em;
+    height: 0.9em;
+    border-radius: 50%;
+    background: #fff;
+  }
+  .kb__rules .kb__rule--last.on,
+  :global(.pv:not(.pv--run)) .kb__rule--last {
+    border-color: var(--tle);
+    background: var(--tle-soft);
+    box-shadow: 0 0 0 0.25em rgb(138 84 0 / 0.12);
+    font-weight: 600;
+  }
+  .kb__quote {
+    padding: 0.65em 0.75em;
+    border-radius: 0.7em;
+    background: #fff;
+    border: 2px solid var(--sky);
+    font-size: 0.88em;
+    line-height: 1.45;
+  }
+  .kb__quote p {
+    margin: 0;
+  }
+  .kb__qh {
+    font-weight: 700;
+    color: var(--sea);
+    margin-bottom: 0.3em !important;
+  }
+  .kb__quote mark {
+    background: #fff1b8;
+    color: inherit;
+    padding: 0 0.1em;
+  }
+  .kb__m {
+    margin: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.4em;
+  }
+  .kb__m div {
+    padding: 0.5em 0.6em;
+    border-radius: 0.6em;
+    background: #fff;
+    border: 1px solid var(--line);
+  }
+  .kb__m dt {
+    font-size: 0.82em;
+    color: var(--ink-muted);
+  }
+  .kb__m dd {
+    margin: 0.1em 0 0;
+    font: 700 1.2em/1.1 var(--font-mono);
+    color: var(--sea-deep);
+  }
+</style>

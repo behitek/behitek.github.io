@@ -1,0 +1,39 @@
+---
+// Small product thumbnail on project cards (design v06 .pv): browser chrome + a tiny abstract scene per preview
+// type. Purely decorative (aria-hidden); the card title carries the meaning. Markup copied from docs/design-v06.
+import type { Scene } from './previews/ProductPreview.astro';
+import { getLang } from '../i18n';
+interface Props {
+  scene: Scene;
+}
+const { scene } = Astro.props;
+const lang = getLang(Astro.url);
+const BAR: Record<Scene, string> = {
+  "judge": "luyencode.net",
+  "extension": "chrome://extensions",
+  "desktop": "tik-scrape 1.2.0",
+  "report": "tichsan.luyencode.net",
+  "rag": "noi-bo.example",
+  "speaking": "edtech.example",
+  "aiops": "luyencode.net",
+  "voice": "kiki"
+};
+const BODY: Record<Scene, string> = {
+  "judge": "<div class=\"thm__body\"><div class=\"row row2\"><div class=\"bx\"><i class=\"ln h\"></i><i class=\"ln w70\" style=\"margin-top:1.6cqw\"></i><i class=\"ln w50\" style=\"margin-top:1.2cqw\"></i><span class=\"ln b\" style=\"margin-top:2.4cqw;width:30%;height:4cqw;border-radius:3cqw\"></span></div><div class=\"bx dark\"><i class=\"ln k w50\"></i><i class=\"ln w70\" style=\"margin-top:1.2cqw\"></i><i class=\"ln s w35\" style=\"margin-top:1.2cqw\"></i></div></div><div class=\"tk\"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>",
+  "extension": "<div class=\"thm__body\"><div class=\"bx\" style=\"max-width:62%;margin-inline:auto;display:grid;gap:1.6cqw\"><i class=\"ln h\"></i><div style=\"display:flex;gap:1.4cqw;align-items:center\"><i class=\"ln a\" style=\"width:3cqw;height:3cqw;flex:none\"></i><i class=\"ln\" style=\"width:40%\"></i></div><div style=\"display:flex;gap:1.4cqw;align-items:center\"><i class=\"ln a\" style=\"width:3cqw;height:3cqw;flex:none\"></i><i class=\"ln\" style=\"width:70%\"></i></div><div style=\"display:flex;gap:1.4cqw;align-items:center\"><i class=\"ln a\" style=\"width:3cqw;height:3cqw;flex:none\"></i><i class=\"ln\" style=\"width:100%\"></i></div><div style=\"display:flex;gap:1.4cqw;align-items:center\"><i class=\"ln a\" style=\"width:3cqw;height:3cqw;flex:none\"></i><i class=\"ln\" style=\"width:55%\"></i></div><span class=\"ln b\" style=\"height:4cqw;border-radius:3cqw\"></span></div></div>",
+  "desktop": "<div class=\"thm__body\"><div class=\"bx\"><i class=\"ln w50\"></i></div><div class=\"row\" style=\"grid-template-columns:repeat(4,1fr)\"><div class=\"thumb\" style=\"height:9cqw\"></div><div class=\"thumb\" style=\"height:9cqw\"></div><div class=\"thumb\" style=\"height:9cqw\"></div><div class=\"thumb\" style=\"height:9cqw\"></div><div class=\"thumb\" style=\"height:9cqw\"></div><div class=\"thumb\" style=\"height:9cqw\"></div><div class=\"thumb\" style=\"height:9cqw\"></div><div class=\"thumb\" style=\"height:9cqw\"></div></div></div>",
+  "report": "<div class=\"thm__body\"><div class=\"bx\"><div class=\"bars\"><i style=\"height:35%\"></i><i style=\"height:48%\"></i><i style=\"height:42%\"></i><i style=\"height:60%\"></i><i style=\"height:55%\"></i><i style=\"height:72%\"></i><i style=\"height:66%\"></i></div></div><div class=\"bx\"><i class=\"ln w70\"></i><i class=\"ln w50\" style=\"margin-top:1.2cqw\"></i></div></div>",
+  "rag": "<div class=\"thm__body\"><div class=\"bx\" style=\"justify-self:end;width:60%\"><i class=\"ln b w70\"></i></div><div class=\"bx\" style=\"width:82%\"><i class=\"ln\"></i><i class=\"ln w70\" style=\"margin-top:1.2cqw\"></i><span class=\"tag tag--mono\" style=\"margin-top:1.6cqw;height:4.4cqw;font-size:2.4cqw\">[1] hop-dong.pdf · tr.4</span></div></div>",
+  "speaking": "<div class=\"thm__body\"><div class=\"bx\"><i class=\"ln h\"></i></div><div class=\"bx\" style=\"display:grid;gap:1.6cqw\"><div style=\"display:flex;gap:1.6cqw;align-items:center\"><i class=\"ln\" style=\"width:18%\"></i><i class=\"ln b\" style=\"width:56%;height:2.4cqw\"></i></div><div style=\"display:flex;gap:1.6cqw;align-items:center\"><i class=\"ln\" style=\"width:18%\"></i><i class=\"ln b\" style=\"width:42%;height:2.4cqw\"></i></div><div style=\"display:flex;gap:1.6cqw;align-items:center\"><i class=\"ln\" style=\"width:18%\"></i><i class=\"ln b\" style=\"width:50.4%;height:2.4cqw\"></i></div><div style=\"display:flex;gap:1.6cqw;align-items:center\"><i class=\"ln\" style=\"width:18%\"></i><i class=\"ln b\" style=\"width:35%;height:2.4cqw\"></i></div></div></div>",
+  "aiops": "<div class=\"thm__body\"><div class=\"row\" style=\"grid-template-columns:1fr 1fr 1fr\"><div class=\"bx\"><i class=\"ln w70\"></i><i class=\"ln b w35\" style=\"margin-top:1.2cqw\"></i></div><div class=\"bx\" style=\"border-color:var(--brand)\"><i class=\"ln b w70\"></i><i class=\"ln w50\" style=\"margin-top:1.2cqw\"></i></div><div class=\"bx\"><i class=\"ln w70\"></i><i class=\"ln a w35\" style=\"margin-top:1.2cqw\"></i></div></div><div class=\"bx dark\"><i class=\"ln k w35\"></i><i class=\"ln w70\" style=\"margin-top:1.2cqw\"></i></div></div>",
+  "voice": "<div class=\"thm__body\"><div class=\"bx\"><div class=\"wave\"><i style=\"height:30%\"></i><i style=\"height:60%\"></i><i style=\"height:90%\"></i><i style=\"height:50%\"></i><i style=\"height:100%\"></i><i style=\"height:70%\"></i><i style=\"height:40%\"></i><i style=\"height:85%\"></i><i style=\"height:55%\"></i><i style=\"height:35%\"></i><i style=\"height:75%\"></i><i style=\"height:45%\"></i><i style=\"height:25%\"></i></div></div><div class=\"bx\"><i class=\"ln w70\"></i><i class=\"ln b w50\" style=\"margin-top:1.2cqw\"></i></div></div>"
+};
+const body = BODY[scene].replace('hop-dong.pdf · tr.4', lang === 'vi' ? 'hop-dong.pdf · tr.4' : 'contract.pdf · p.4');
+const bar = lang === 'en' && BAR[scene].endsWith('.example') ? BAR[scene].replace('noi-bo', 'internal') : BAR[scene];
+---
+
+<div class="thm" aria-hidden="true">
+  <div class="thm__bar"><i></i><i></i><i></i><span>{bar}</span></div>
+  <Fragment set:html={body} />
+  <span class="thm__tag">{lang === 'vi' ? 'minh hoạ' : 'illustration'}</span>
+</div>

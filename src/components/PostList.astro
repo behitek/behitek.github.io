@@ -1,0 +1,33 @@
+---
+// Blog list rows (v06 .posts): date, title + description, category / language / reading time.
+import type { CollectionEntry } from 'astro:content';
+import { LOCALE, UI, getLang, lp, readMinutes } from '../i18n';
+interface Props {
+  posts: CollectionEntry<'blog'>[];
+}
+const { posts } = Astro.props;
+const lang = getLang(Astro.url);
+const ui = UI[lang];
+const date = new Intl.DateTimeFormat(LOCALE[lang], { day: '2-digit', month: '2-digit', year: 'numeric' });
+---
+
+<ol class="posts">
+  {
+    posts.map((p) => (
+      <li>
+        <a href={lp(`/blog/${p.id}`, lang)} lang={p.data.language}>
+          <time datetime={p.data.date.toISOString().slice(0, 10)} lang={lang}>{date.format(p.data.date)}</time>
+          <span>
+            <span class="t">{p.data.title}</span>
+            <span class="d">{p.data.description}</span>
+          </span>
+          <span class="m" lang={lang}>
+            <span class="tag">{p.data.category}</span>
+            <span>{ui.postLang[p.data.language]}</span>
+            <span>{ui.minRead(readMinutes(p.body))}</span>
+          </span>
+        </a>
+      </li>
+    ))
+  }
+</ol>

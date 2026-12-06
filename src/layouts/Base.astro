@@ -1,0 +1,87 @@
+---
+import '../styles/global.css';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import ChatWidget from '../components/ChatWidget.astro';
+import { SITE, SITE_TEXT } from '../lib/site';
+import { LANGS, OG_LOCALE, UI, altPath, getLang, type Lang } from '../i18n';
+
+interface Props {
+  title?: string;
+  description?: string;
+  image?: string;
+  type?: 'website' | 'article';
+  published?: Date;
+  jsonLd?: Record<string, unknown>;
+  /** Canonical path when it is not this URL (a blog post canonicalizes to its own language's URL). */
+  canonicalPath?: string;
+  /** false when the page has no translation of its own (blog posts): no hreflang alternates. */
+  alternates?: boolean;
+}
+const lang = getLang(Astro.url);
+const text = SITE_TEXT[lang];
+const { title, description = text.description, image = '/og.png', type = 'website', published, jsonLd, canonicalPath, alternates = true } =
+  Astro.props;
+const fullTitle = title ? `${title} | behitek` : text.title;
+const canonical = new URL(canonicalPath ?? Astro.url.pathname, SITE.url).toString();
+const alt = (l: Lang) => new URL(altPath(Astro.url.pathname, l), SITE.url).toString();
+const other: Lang = lang === 'vi' ? 'en' : 'vi';
+const ogImage = new URL(image, SITE.url).toString();
+const person = {
+  '@context': 'https://schema.org',
+  '@type': 'Person',
+  name: SITE.personAscii,
+  alternateName: [SITE.person, 'behitek'],
+  url: SITE.url,
+  email: `mailto:${SITE.email}`,
+  jobTitle: SITE_TEXT.en.role,
+  image: new URL('/images/me.webp', SITE.url).toString(),
+  sameAs: [SITE.links.github, SITE.links.linkedin, SITE.links.x],
+  knowsAbout: ['Retrieval-Augmented Generation', 'AI agents', 'NLP', 'Next.js', 'Go', 'PostgreSQL', 'Cloudflare'],
+  alumniOf: 'Japan Advanced Institute of Science and Technology',
+};
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    {
+      alternates &&
+        LANGS.map((l) => <link rel="alternate" hreflang={l} href={alt(l)} />)
+    }
+    {alternates && <link rel="alternate" hreflang="x-default" href={alt('vi')} />}
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="alternate" type="application/rss+xml" title="behitek blog" href="/rss.xml" />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <meta name="theme-color" content="#0b4f9c" />
+    <meta name="author" content={SITE.personAscii} />
+    <meta property="og:type" content={type} />
+    <meta property="og:site_name" content="behitek" />
+    <meta property="og:locale" content={OG_LOCALE[lang]} />
+    {alternates && <meta property="og:locale:alternate" content={OG_LOCALE[other]} />}
+    <meta property="og:url" content={canonical} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:creator" content="@behitek_" />
+    {published && <meta property="article:published_time" content={published.toISOString()} />}
+    <script type="application/ld+json" set:html={JSON.stringify(jsonLd ?? person)} />
+  </head>
+  <body>
+    <a class="skip" href="#main">{UI[lang].skip}</a>
+    <Header />
+    <main id="main">
+      <slot />
+    </main>
+    <Footer />
+    <ChatWidget />
+  </body>
+</html>

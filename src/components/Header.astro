@@ -1,0 +1,76 @@
+---
+// SiteHeader (v06): white, 1px line; on phones the nav becomes a fixed tab bar with the chat button.
+import Logo from './Logo.astro';
+import Icon, { type IconName } from './Icon.astro';
+import { NAV } from '../lib/site';
+import { UI, altPath, getLang, lp } from '../i18n';
+const lang = getLang(Astro.url);
+const t = UI[lang];
+const path = Astro.url.pathname.replace(/\/$/, '') || '/';
+const isActive = (href: string) => !href.includes('#') && (path === href || path.startsWith(href + '/'));
+const other = lang === 'vi' ? 'en' : 'vi';
+const ICONS: IconName[] = ['layers', 'folder', 'pen', 'user'];
+---
+
+<header class="hdr">
+  <div class="wrap hdr__in">
+    <a href={lp('/', lang)} aria-label={t.homeLabel}><Logo /></a>
+    <nav class="hdr__nav" aria-label={t.navLabel}>
+      {
+        NAV[lang].map((n, i) => {
+          const href = lp(n.href, lang);
+          return (
+            <a href={href} aria-current={isActive(href) ? 'page' : undefined}>
+              <Icon name={ICONS[i]} sm />
+              {n.label}
+            </a>
+          );
+        })
+      }
+      <button type="button" class="hdr__chat" data-chat-open>
+        <Icon name="chat" sm />{t.chat}<b class="hdr__badge" hidden data-chat-badge></b>
+      </button>
+    </nav>
+    <a class="lang" href={altPath(Astro.url.pathname, other)} hreflang={other} lang={other} title={t.switchLabel} aria-label={t.switchLabel} data-lang-switch>
+      {other.toUpperCase()}
+    </a>
+    <a class="btn btn--primary btn--sm hdr__cta" href={lp('/#proposal', lang)}>
+      <span class="l">{t.cta}</span><span class="s">{t.ctaShort}</span>
+    </a>
+  </div>
+</header>
+
+<style>
+  .hdr__badge {
+    position: absolute;
+    top: 2px;
+    right: 18%;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: var(--radius-full);
+    background: var(--danger);
+    color: #fff;
+    font: 700 11px/18px var(--font-sans);
+    text-align: center;
+  }
+  .hdr__badge[hidden] {
+    display: none;
+  }
+  @media (max-width: 860px) {
+    .hdr__chat {
+      background: var(--brand) !important;
+      color: var(--on-brand) !important;
+      border-radius: var(--radius-full) !important;
+    }
+  }
+</style>
+
+<script>
+  // Keep the in-page position (#section) when switching language.
+  document.querySelectorAll<HTMLAnchorElement>('[data-lang-switch]').forEach((a) =>
+    a.addEventListener('click', () => {
+      if (location.hash) a.hash = location.hash;
+    }),
+  );
+</script>

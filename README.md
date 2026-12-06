@@ -1,155 +1,62 @@
-# behitek.github.io
+# behitek.com
 
-Personal site and portfolio for Hieu Nguyen (behitek) — AI engineer. Built with Astro 4 and
-TailwindCSS, statically generated and deployed to Cloudflare Workers (static assets).
+Personal studio site of Hiếu Nguyễn: services, case studies with animated previews, blog, a "request a free proposal" form and live chat. The owner answers both from Telegram.
 
-🌐 **Live site:** [behitek.com](https://behitek.com)
+- **Stack:** Astro 7 (static, MDX) + one Cloudflare Worker (`src/worker.ts`) serving `dist/` and the `/api/*` routes below. It runs on the Workers Free plan.
+- **Design:** LCOJ Pass palette (sea `#0b4f9c`, ngọc `#08739a`, sky `#17a9d1`, tint `#eef5fb`), Be Vietnam Pro for headings and body (drawn for Vietnamese diacritics), Bricolage Grotesque only for the wordmark, JetBrains Mono. Tokens are in `src/styles/global.css`.
+- **Content:**
+  - Blog posts are in `src/content/blog/*.md(x)` and case studies in `src/content/work/*.md`.
+  - Each case study names an animated HTML/CSS preview scene (`src/components/previews/`).
+  - Old URLs (`/services`, `/contact`, and their `/en/` versions) redirect via `public/_redirects`.
+- **Languages:** Vietnamese (default, at `/`) and English (under `/en`). Case studies are translated (`src/content/work-en/`); blog posts keep their own language. See `docs/i18n.md`.
+- **Positioning and plans:** `docs/services-brief.md`, `docs/homepage-plan.md`.
 
-## Tech stack
+## Features
 
-- **Framework:** [Astro 4](https://astro.build) (static output, no client-side framework)
-- **Styling:** [TailwindCSS 3](https://tailwindcss.com)
-- **Content:** MDX blog posts + JSON project entries via Astro Content Collections
-- **Language:** TypeScript (strict)
-- **Comments:** [Giscus](https://giscus.app) (GitHub Discussions)
-- **Analytics:** Google Tag Manager
-- **Hosting:** Cloudflare Workers (static assets, via Workers Builds)
+- **Proposal form (`/api/request`):**
+  - The visitor sends a website and one contact, and gets a free improvement proposal within 2 working days. There is one proposal per website, deduped by host.
+  - It is protected by Cloudflare Turnstile, a per-IP rate limit and a honeypot field.
+  - The request opens a live-chat thread, so it reaches the owner the same way as a chat message.
+- **Live chat (`/api/chat/ws`):**
+  - One `ChatRoom` Durable Object per conversation, using hibernating WebSockets and SQLite history.
+  - Every visitor message goes to the owner's Telegram. When the owner replies to that message (Telegram's Reply), the reply appears in the visitor's chat (`/api/tg/hook`).
+  - New conversations also send an email through the `send_email` binding. The `from` address is `chat@behitek.com` and the destination is a verified Email Routing address.
+- **Internal tools, not exposed publicly:** the 16-check website judge (`src/lib/audit.ts`) and the AI review (`src/lib/review.ts`, Claude). The owner uses them locally when writing proposals.
 
-## Getting started
+## Secrets
 
-Requires Node.js 20+.
+`wrangler` is not logged in on this machine, so set secrets with `cf`:
 
-```bash
-npm install
-npm run dev       # http://localhost:4321
-npm run build     # type-checks (astro check) then builds to dist/
-npm run preview   # preview the production build
+```sh
+cd deploy
+npx cf workers secrets update <NAME> --worker behitek-v2 --type secret_text --text "<value>"
 ```
 
-There is no separate lint/test script — `npm run build` running `astro check` is the main
-correctness gate.
+| Name | Purpose |
+|---|---|
+| `TELEGRAM_BOT_TOKEN` | Bot that relays chat messages and form requests to the owner |
+| `TELEGRAM_CHAT_ID` | Owner's chat id; only replies from this chat are accepted |
+| `TG_SECRET` | Webhook secret; it also guards `/api/tg/setup` |
+| `NOTIFY_EMAIL` | Verified Email Routing destination for alerts |
+| `TURNSTILE_SECRET` | Turnstile secret for the proposal form (the site key is in `src/lib/site.ts`) |
+| `ANTHROPIC_API_KEY` | Optional; only used by the AI review |
 
-## Project structure
+**Telegram setup:**
+1. Create a bot with @BotFather and set `TELEGRAM_BOT_TOKEN`.
+2. Open `https://<host>/api/tg/setup?secret=<TG_SECRET>` once to register the webhook.
+3. Send `/id` to the bot. It replies with your chat id; set that as `TELEGRAM_CHAT_ID`.
 
-```
-src/
-├── components/     # Astro components (Navbar, Footer, ServiceCard, ProjectCard, BlogCard,
-│                   #   ContactForm, image gallery, TableOfContents, Giscus, SEO, ...)
-├── layouts/
-│   ├── BaseLayout.astro       # shared shell: head/SEO, fonts, GTM, Navbar + Footer
-│   └── BlogPostLayout.astro   # post chrome: TOC, reading progress, Giscus
-├── pages/
-│   ├── index.astro            # homepage
-│   ├── about.astro
-│   ├── projects.astro
-│   ├── blog/index.astro        # listing
-│   ├── blog/[...slug].astro    # post pages, generated from the `blog` collection
-│   ├── contact.astro           # mock lead-capture form (client-side only, no backend)
-│   ├── services/index.astro    # Online Judge (DMOJ) service
-│   ├── services/ai.astro       # AI project service
-│   ├── services/software.astro # full-stack software service
-│   ├── 404.astro
-│   └── rss.xml.ts
-├── content/
-│   ├── blog/        # blog posts (.mdx)
-│   ├── projects/    # project entries (.json)
-│   └── config.ts    # content collection schemas
-├── styles/global.css   # Tailwind layers + design tokens/utilities
-└── utils/               # constants.ts, helpers.ts
+## Commands (Node ≥ 22.23, see `.nvmrc`)
 
-public/                  # static assets: images, favicon, CNAME, .nojekyll
+```sh
+pnpm install
+pnpm dev            # Astro dev server (no /api routes)
+pnpm preview        # build + real Workers runtime on localhost (with /api routes and Durable Objects)
+pnpm deploy         # build + cf deploy (Worker `behitek-v2`)
 ```
 
-## Design system
+For local secrets, put them in `deploy/.dev.vars`. That file is gitignored.
 
-The site uses a brutalist/terminal-inspired look ("Modernist"): sharp corners (no border-radius
-except pills), 2px `border-ink` borders, monospace labels for nav/kickers, and a single warm red
-accent. All content is in Vietnamese by default.
+The Cloudflare config lives in `deploy/` (`cloudflare.config.ts`, `wrangler.config.ts`) because `cf` cannot build Astro 6+ yet. Astro builds at the root, then `cf` bundles the Worker and uploads `../dist`.
 
-Tokens live in `tailwind.config.mjs`:
-
-```
-bg        #f3f2f2   surface   #eae9e9   ink (text)  #201e1d
-accent    #ec3013   accent-2  #e15b47   neutral      100–900 gray ramp
-```
-
-- **Font:** Archivo (Google Fonts) for both headings and body; system monospace for code/labels.
-- **Reusable classes** (`src/styles/global.css` `@layer components`): `.btn` / `.btn-primary` /
-  `.btn-secondary`, `.card`, `.tag-pill`, `.kicker` (e.g. `01 /`), `.blink-cursor`, `.section`,
-  `.container`.
-- There is currently no dark mode — it was removed along with the old i18n routing when the site
-  was rebuilt from its original emerald/dark-mode Docusaurus-derived design into this one.
-
-## Content management
-
-### Adding a blog post
-
-Add an `.mdx` file to `src/content/blog/`:
-
-```yaml
----
-title: "Your Post Title"
-description: "Brief description"
-date: 2026-01-01
-author: "Hieu Nguyen"       # optional, defaults to "Hieu Nguyen"
-language: "en"              # "en" | "vi", defaults to "en"
-category: "AI/ML"
-tags: ["tag1", "tag2"]
-image: "/images/blog/your-image.jpg"
-draft: false
----
-```
-
-Drop images in `public/images/blog/`. The post is served at `/blog/<filename-slug>`.
-Content supports `:::tip` / `:::warning` / `:::danger` / `:::note` / `:::info` admonition blocks
-(via a custom remark-directive plugin in `astro.config.mjs`) in addition to standard Markdown/MDX.
-
-### Adding a project
-
-Add a `.json` file to `src/content/projects/`:
-
-```json
-{
-  "id": "project-slug",
-  "title": "Project Name",
-  "description": "Project description",
-  "category": "Product",
-  "tech": ["Python", "FastAPI", "Docker"],
-  "links": { "website": "https://example.com", "github": "https://github.com/...", "blog": "/blog/..." },
-  "featured": true,
-  "order": 1,
-  "status": "private",
-  "flagship": false,
-  "images": ["/images/project/screenshot-1.png"]
-}
-```
-
-Exactly one project should have `"flagship": true` — it drives the case-study spotlight on the
-homepage. `status` (`open-source` | `private`) controls the private-project indicator on the
-project card.
-
-## Configuration
-
-**Giscus comments** — set your repo/category IDs in `src/components/Giscus.astro`.
-
-**Google Tag Manager** — GTM container ID is set inline in `src/layouts/BaseLayout.astro`.
-
-**Custom domain** — set in `public/CNAME`.
-
-## Deployment
-
-Pushes and PRs trigger a Cloudflare Workers Build (configured in the Cloudflare dashboard, see
-`wrangler.jsonc`), which runs `npm run build` and deploys `dist/` as Workers static assets via
-`wrangler deploy`. There are no GitHub Actions workflows — Cloudflare's build check on PRs is the
-only CI gate.
-
-To deploy manually: `npm run build && npx wrangler deploy`.
-
-## Contact
-
-- **Email:** hello@behitek.com
-- **LinkedIn:** [linkedin.com/in/behitek](https://linkedin.com/in/behitek)
-- **GitHub:** [github.com/behitek](https://github.com/behitek)
-- **Twitter/X:** [@behitek_](https://twitter.com/behitek_)
-
-© 2026 Hieu Nguyen. All rights reserved.
+To serve behitek.com from this Worker, add `domains: ['behitek.com']` to `deploy/cloudflare.config.ts` (after removing the domain from the old `blog` Worker) and deploy.

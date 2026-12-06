@@ -1,0 +1,9 @@
+{
+  "name": "behitek-v2",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "cf": "1.0.0-rc.6",
+    "wrangler": "4.169.0"
+  }
+}

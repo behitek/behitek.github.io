@@ -1,0 +1,325 @@
+---
+// The site's one conversion form: website + one way to reach the owner (+ optional note).
+// Posts to /api/request with a Turnstile token; the request lands in the visitor's chat thread.
+import Icon from './Icon.astro';
+import { getLang } from '../i18n';
+import { SITE, SITE_TEXT } from '../lib/site';
+
+interface Props {
+  variant?: 'hero' | 'compact';
+  id?: string;
+}
+const { variant = 'hero', id = `pf-${variant}` } = Astro.props;
+const lang = getLang(Astro.url);
+const turnaround = SITE_TEXT[lang].proposalTurnaround;
+const t = {
+  vi: {
+    urlLabel: 'Địa chỉ website của bạn',
+    urlPlaceholder: 'yourcompany.com',
+    contactLabel: 'Zalo, số điện thoại hoặc email để nhận đề xuất',
+    contactPlaceholder: 'Zalo, số điện thoại hoặc email',
+    submit: 'Nhận đề xuất cho website của tôi',
+    toggle: '+ Bạn đang lo điều gì? (không bắt buộc)',
+    noteLabel: 'Điều bạn đang lo về website',
+    notePlaceholder: 'Ví dụ: có người xem mà ít ai gọi, muốn thêm đặt lịch online, web chậm trên điện thoại…',
+    hpLabel: 'Để trống ô này',
+    idle: `Miễn phí · gửi trong ${turnaround} · mỗi website một bản đề xuất`,
+    chat: 'Mở khung chat để bổ sung',
+  },
+  en: {
+    urlLabel: 'Your website address',
+    urlPlaceholder: 'yourcompany.com',
+    contactLabel: 'Zalo, phone number or email to receive the proposal',
+    contactPlaceholder: 'Zalo, phone number or email',
+    submit: 'Get a proposal for my website',
+    toggle: '+ What’s worrying you? (optional)',
+    noteLabel: 'What’s worrying you about your website',
+    notePlaceholder: 'For example: people visit but few call, I want online booking, the site is slow on phones…',
+    hpLabel: 'Leave this field empty',
+    idle: `Free · sent within ${turnaround} · one proposal per website`,
+    chat: 'Open the chat to add details',
+  },
+}[lang];
+---
+
+<div class:list={['pf-wrap', `pf-wrap--${variant}`]} data-proposal data-sitekey={SITE.turnstileSiteKey} data-turnaround={turnaround}>
+  <form class:list={['pf', { 'pf--inline': variant === 'compact' }]} novalidate data-pf-form>
+    <div class="pf__row">
+      <div class="field">
+        <label class="sr-only" for={`${id}-url`}>{t.urlLabel}</label>
+        <div class="pfx">
+          <span aria-hidden="true">https://</span>
+          <input class="input" id={`${id}-url`} name="url" type="text" inputmode="url" autocomplete="url" spellcheck="false" maxlength="300" placeholder={t.urlPlaceholder} required />
+        </div>
+      </div>
+      <div class="field">
+        <label class="sr-only" for={`${id}-contact`}>{t.contactLabel}</label>
+        <input class="input" id={`${id}-contact`} name="contact" type="text" autocomplete="tel" maxlength="120" placeholder={t.contactPlaceholder} required />
+      </div>
+    </div>
+    <button class="toggle" type="button" aria-expanded="false" aria-controls={`${id}-note`} data-pf-toggle>{t.toggle}</button>
+    <div class="field" id={`${id}-note`} hidden data-pf-note>
+      <label class="sr-only" for={`${id}-note-input`}>{t.noteLabel}</label>
+      <textarea class="area" id={`${id}-note-input`} name="note" rows="3" maxlength="1000" placeholder={t.notePlaceholder}></textarea>
+    </div>
+    <div class="hp" aria-hidden="true">
+      <label for={`${id}-hp`}>{t.hpLabel}</label>
+      <input id={`${id}-hp`} name="hp" type="text" tabindex="-1" autocomplete="off" />
+    </div>
+    <div class="pf__captcha" data-pf-captcha></div>
+    <button class="btn btn--primary btn--lg btn--block" type="submit" data-pf-submit>{t.submit}</button>
+    <p class="pf__note" role="status" aria-live="polite" data-pf-msg>{t.idle}</p>
+  </form>
+
+  <div class="pf__ok" hidden tabindex="-1" data-pf-done>
+    <span class="big" aria-hidden="true"><Icon name="check" /></span>
+    <h2 data-pf-done-h></h2>
+    <p class="muted" style="margin:0" data-pf-done-p></p>
+    <button class="btn btn--line" type="button" data-chat-open><Icon name="chat" />{t.chat}</button>
+  </div>
+</div>
+
+<script>
+  type Turnstile = {
+    render(el: HTMLElement, opts: Record<string, unknown>): string;
+    reset(id?: string): void;
+  };
+  const W = window as unknown as { turnstile?: Turnstile; __pfTs?: Promise<Turnstile> };
+  const KEY = 'behitek-chat';
+  const LANG: 'vi' | 'en' = document.documentElement.lang === 'en' ? 'en' : 'vi';
+  const STR = {
+    vi: {
+      tsFail: 'Không xác minh được trình duyệt. Thử lại hoặc nhắn tin trực tiếp.',
+      turnaround: '2 ngày làm việc',
+      badUrl: 'Hãy nhập địa chỉ website, ví dụ: yourcompany.com',
+      badContact: 'Hãy để lại Zalo, số điện thoại hoặc email để tôi gửi đề xuất.',
+      verifyingBtn: 'Đang xác minh…',
+      verifying: 'Đang xác minh trình duyệt…',
+      sendingBtn: 'Đang gửi…',
+      sending: 'Đang gửi yêu cầu…',
+      failed: 'Chưa gửi được yêu cầu. Thử lại sau ít phút.',
+      dupH: (host: string) => `${host} đã có yêu cầu đề xuất.`,
+      okH: (host: string) => `Đã nhận yêu cầu cho ${host}.`,
+      dupP: 'Mỗi website một bản đề xuất miễn phí; nhắn tôi nếu bạn muốn bổ sung.',
+      okP: (turnaround: string, who: string) => `Tôi sẽ gửi đề xuất trong ${turnaround} qua ${who}.`,
+    },
+    en: {
+      tsFail: 'Couldn’t verify your browser. Try again or message me directly.',
+      turnaround: '2 working days',
+      badUrl: 'Please enter a website address, for example: yourcompany.com',
+      badContact: 'Please leave your Zalo, phone number or email so I can send the proposal.',
+      verifyingBtn: 'Verifying…',
+      verifying: 'Verifying your browser…',
+      sendingBtn: 'Sending…',
+      sending: 'Sending your request…',
+      failed: 'Couldn’t send your request. Try again in a few minutes.',
+      dupH: (host: string) => `${host} already has a proposal request.`,
+      okH: (host: string) => `Request received for ${host}.`,
+      dupP: 'There’s one free proposal per website; message me if you want to add anything.',
+      okP: (turnaround: string, who: string) => `I’ll send the proposal to ${who} within ${turnaround}.`,
+    },
+  };
+  const S = STR[LANG];
+
+  /** Loads Turnstile once, on first interaction with any proposal form. */
+  function loadTurnstile(): Promise<Turnstile> {
+    if (W.__pfTs) return W.__pfTs;
+    W.__pfTs = new Promise((resolve, reject) => {
+      if (W.turnstile) return resolve(W.turnstile);
+      const s = document.createElement('script');
+      s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      s.async = true;
+      s.onload = () => (W.turnstile ? resolve(W.turnstile) : reject(new Error('turnstile')));
+      s.onerror = () => reject(new Error('turnstile'));
+      document.head.append(s);
+    });
+    W.__pfTs.catch(() => {
+      W.__pfTs = undefined;
+    });
+    return W.__pfTs;
+  }
+
+  function chatId(): string {
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (s?.cid) return s.cid;
+    } catch {
+      /* corrupted: start fresh */
+    }
+    const b = crypto.getRandomValues(new Uint8Array(18));
+    const cid = btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    localStorage.setItem(KEY, JSON.stringify({ cid, seen: 0 }));
+    return cid;
+  }
+
+  const looksLikeHost = (v: string) => /^[^\s/]+\.[^\s/]{2,}/.test(v.replace(/^https?:\/\//i, ''));
+
+  function setup(root: HTMLElement) {
+    const form = root.querySelector<HTMLFormElement>('[data-pf-form]')!;
+    const url = form.elements.namedItem('url') as HTMLInputElement;
+    const contact = form.elements.namedItem('contact') as HTMLInputElement;
+    const note = form.elements.namedItem('note') as HTMLTextAreaElement;
+    const hp = form.elements.namedItem('hp') as HTMLInputElement;
+    const submit = root.querySelector<HTMLButtonElement>('[data-pf-submit]')!;
+    const msg = root.querySelector<HTMLElement>('[data-pf-msg]')!;
+    const toggle = root.querySelector<HTMLButtonElement>('[data-pf-toggle]')!;
+    const noteBox = root.querySelector<HTMLElement>('[data-pf-note]')!;
+    const captcha = root.querySelector<HTMLElement>('[data-pf-captcha]')!;
+    const done = root.querySelector<HTMLElement>('[data-pf-done]')!;
+    const label = submit.textContent!.trim();
+    const IDLE = msg.textContent!.trim();
+    const turnaround = root.dataset.turnaround || S.turnaround;
+
+    let token = '';
+    let widget: string | null = null;
+    let tsError = false;
+    let waiters: ((t: string) => void)[] = [];
+
+    const say = (text: string, kind: 'idle' | 'err' | 'busy' = 'idle') => {
+      msg.textContent = text;
+      msg.dataset.kind = kind;
+    };
+
+    function ensureWidget() {
+      if (widget !== null) return;
+      widget = '';
+      loadTurnstile()
+        .then((ts) => {
+          widget = ts.render(captcha, {
+            sitekey: root.dataset.sitekey,
+            appearance: 'interaction-only',
+            language: LANG,
+            callback: (t: string) => {
+              token = t;
+              tsError = false;
+              waiters.forEach((w) => w(t));
+              waiters = [];
+            },
+            'expired-callback': () => (token = ''),
+            'error-callback': () => {
+              tsError = true;
+              waiters.forEach((w) => w(''));
+              waiters = [];
+              return true;
+            },
+          });
+        })
+        .catch(() => {
+          widget = null;
+          tsError = true;
+          waiters.forEach((w) => w(''));
+          waiters = [];
+        });
+    }
+
+    const waitToken = () =>
+      token
+        ? Promise.resolve(token)
+        : tsError
+          ? Promise.resolve('')
+          : new Promise<string>((resolve) => {
+              waiters.push(resolve);
+              setTimeout(() => resolve(token), 15000);
+            });
+
+    form.addEventListener('focusin', ensureWidget, { once: true });
+    form.addEventListener('input', ensureWidget, { once: true });
+
+    toggle.addEventListener('click', () => {
+      const open = noteBox.hidden;
+      noteBox.hidden = !open;
+      toggle.setAttribute('aria-expanded', String(open));
+      if (open) note.focus();
+    });
+
+    const preset = new URLSearchParams(location.search).get('url');
+    if (preset) url.value = preset.replace(/^https?:\/\//i, '').slice(0, 300);
+
+    for (const el of [url, contact]) el.addEventListener('input', () => el.removeAttribute('aria-invalid'));
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const site = url.value.trim();
+      const who = contact.value.trim();
+      if (!site || !looksLikeHost(site)) {
+        url.setAttribute('aria-invalid', 'true');
+        url.focus();
+        return say(S.badUrl, 'err');
+      }
+      if (who.length < 6) {
+        contact.setAttribute('aria-invalid', 'true');
+        contact.focus();
+        return say(S.badContact, 'err');
+      }
+
+      submit.disabled = true;
+      ensureWidget();
+      if (!token && !tsError) {
+        submit.textContent = S.verifyingBtn;
+        say(S.verifying, 'busy');
+      }
+      const t = await waitToken();
+      if (!t) {
+        submit.disabled = false;
+        submit.textContent = label;
+        return say(S.tsFail, 'err');
+      }
+
+      submit.textContent = S.sendingBtn;
+      say(S.sending, 'busy');
+      try {
+        const res = await fetch('/api/request', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', accept: 'application/json' },
+          body: JSON.stringify({ url: site, contact: who, note: note.value.trim(), cid: chatId(), token: t, hp: hp.value, lang: LANG }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) throw new Error(data.error || S.failed);
+        const host = data.host || site;
+        done.querySelector('[data-pf-done-h]')!.textContent = data.dup ? S.dupH(host) : S.okH(host);
+        done.querySelector('[data-pf-done-p]')!.textContent = data.dup ? S.dupP : S.okP(turnaround, who);
+        say(IDLE);
+        form.hidden = true;
+        done.hidden = false;
+        done.focus();
+        window.dispatchEvent(new CustomEvent('behitek:chat-open'));
+        // Non-blocking: a screenshot of their site, for the hero to peel into 3D. Failure is silent.
+        if (data.snap) {
+          fetch(data.snap)
+            .then((r) => (r.ok && (r.headers.get('content-type') || '').startsWith('image/') ? r.blob() : null))
+            .then((b) => {
+              if (b) window.dispatchEvent(new CustomEvent('behitek:snapshot', { detail: { host, src: URL.createObjectURL(b) } }));
+            })
+            .catch(() => {});
+        }
+      } catch (err) {
+        say((err as Error).message, 'err');
+      } finally {
+        submit.disabled = false;
+        submit.textContent = label;
+        token = '';
+        if (widget && W.turnstile) W.turnstile.reset(widget);
+      }
+    });
+    say(IDLE);
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-proposal]').forEach(setup);
+</script>
+
+<style>
+  .pf__captcha:empty {
+    display: none;
+  }
+  .pfx:has(.input[aria-invalid='true']) {
+    border-color: var(--danger);
+    background: var(--danger-soft);
+  }
+  .pf__note[data-kind='err'] {
+    color: var(--danger);
+    font-weight: 600;
+  }
+  .pf__ok:focus {
+    outline: none;
+  }
+</style>

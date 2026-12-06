@@ -1,0 +1,545 @@
+---
+// Tích Sản (tichsan.luyencode.net): the scheduled collectors run, the site rebuilds, and the weekly
+// report writes itself. Report numbers are the real week 48/2026 figures from /thi-truong/;
+// design tokens are tichsan's own (Base.css :root).
+import { getLang } from '../../i18n';
+const lang = getLang(Astro.url);
+const t = {
+  vi: {
+    run: [
+      { name: 'Thu thập dữ liệu quỹ', note: '73 quỹ · NAV, quy mô, biểu phí' },
+      { name: 'Thu thập tin tức', note: '9 chuyên mục, 4 trang báo · gắn chủ đề' },
+      { name: 'Ghi vào kho dữ liệu', note: 'tichsan-bot · có lịch sử thay đổi' },
+      { name: 'Dựng lại website', note: 'báo cáo tuần 48 · 69 quỹ' },
+    ],
+    groups: ['Quỹ cổ phiếu', 'Quỹ cân bằng', 'Quỹ trái phiếu'],
+    newHigh: 'đỉnh mới',
+    schedule: 'Lịch chạy tự động',
+    when: '19:30 mỗi tối · tin tức thêm lúc 8:00',
+    done: '<b>Xong.</b> Không ai chép số liệu bằng tay.',
+    sources: 'Nguồn',
+    next: 'Lần chạy tới: <b>08:00</b> (tin tức)',
+    waiting: 'Đang chờ dữ liệu phiên thứ Sáu…',
+    h: 'Thị trường quỹ tuần này',
+    lead: 'Tự động tổng hợp từ NAV của <b>69 quỹ</b> sau phiên cuối tuần. Tuần 48/2026 (23/11 – 27/11): quỹ cổ phiếu <span class="dn">giảm mạnh</span>, 0/33 quỹ tăng; quỹ trái phiếu trung vị <span class="up">+0,16%</span>. 19 quỹ lập đỉnh NAV mới.',
+    funds: (n: number) => `${n} quỹ`,
+    median: (up: number, down: number) => `trung vị tuần · ${up} tăng / ${down} giảm`,
+    ytd: 'từ đầu năm',
+    cap: '12 tuần gần nhất, trung vị theo nhóm (cũ → mới)',
+    all: 'Tất cả 69 quỹ trong tuần',
+    thead: ['Quỹ', 'Tuần', 'Từ đầu năm', 'So với đỉnh'],
+    movers: 'Giảm nhiều nhất tuần',
+  },
+  en: {
+    run: [
+      { name: 'Collect fund data', note: '73 funds · NAV, fund size, fees' },
+      { name: 'Collect news', note: '9 sections, 4 news sites · topic tags' },
+      { name: 'Save to the data store', note: 'tichsan-bot · with change history' },
+      { name: 'Rebuild the website', note: 'week 48 report · 69 funds' },
+    ],
+    groups: ['Equity funds', 'Balanced funds', 'Bond funds'],
+    newHigh: 'new high',
+    schedule: 'Automatic schedule',
+    when: 'Every evening at 19:30 · news also at 8:00',
+    done: '<b>Done.</b> Nobody copied a number by hand.',
+    sources: 'Sources',
+    next: 'Next run: <b>08:00</b> (news)',
+    waiting: 'Waiting for Friday’s session data…',
+    h: 'Fund market this week',
+    lead: 'Compiled automatically from the NAV of <b>69 funds</b> after the week’s last session. Week 48/2026 (Nov 23 – 27): equity funds <span class="dn">fell sharply</span>, 0/33 funds up; bond fund median <span class="up">+0.16%</span>. 19 funds hit a new NAV high.',
+    funds: (n: number) => `${n} funds`,
+    median: (up: number, down: number) => `weekly median · ${up} up / ${down} down`,
+    ytd: 'year to date',
+    cap: 'Last 12 weeks, median by group (old → new)',
+    all: 'All 69 funds this week',
+    thead: ['Fund', 'Week', 'YTD', 'From peak'],
+    movers: 'Biggest drops this week',
+  },
+}[lang];
+// Percentages are written Vietnamese-style below; English swaps the decimal comma for a point.
+const dec = (s: string) => (lang === 'en' ? s.replace(',', '.') : s);
+const run = [
+  { t: 300, done: 1700, ...t.run[0] },
+  { t: 1700, done: 3000, ...t.run[1] },
+  { t: 3000, done: 3900, ...t.run[2] },
+  { t: 3900, done: 5200, ...t.run[3] },
+];
+const groups = [
+  { name: t.groups[0], n: 33, week: '−3,34%', up: 0, down: 33, ytd: '−14,77%', neg: true, t: 6000,
+    bars: [-0.19, -0.17, -1.21, -0.65, -0.48, -0.89, 1.96, -1.04, -0.85, -0.46, -2.77, -3.34] },
+  { name: t.groups[1], n: 11, week: '−1,40%', up: 1, down: 10, ytd: '−7,67%', neg: true, t: 6250,
+    bars: [0.12, -0.07, -0.79, -0.28, -0.02, -0.78, 1.13, -0.27, -0.48, -0.17, -1.28, -1.4] },
+  { name: t.groups[2], n: 25, week: '+0,16%', up: 23, down: 2, ytd: '+5,80%', neg: false, t: 6500,
+    bars: [0.1, 0.12, 0.13, 0.12, 0.12, 0.12, 0.17, 0.12, 0.14, 0.12, 0.1, 0.16] },
+];
+const movers = [
+  { code: 'VEOF', v: '−4,63%' },
+  { code: 'ABEF', v: '−4,54%' },
+  { code: 'GDEGF', v: '−4,44%' },
+];
+const BARS = 6900;
+// First rows of "Tất cả 69 quỹ trong tuần" on the live page.
+const table = [
+  { code: 'DFVN-FIX', co: 'DFVN', w: '+0,65%', y: '+4,3%', p: '−0,8%' },
+  { code: 'BVBF', co: 'Bảo Việt', w: '+0,39%', y: '+5,8%', p: '−0,3%' },
+  { code: 'VNDBF', co: 'IPAAM', w: '+0,36%', y: '+6,9%', p: 'đỉnh mới', high: true },
+  { code: 'MAFF', co: 'Mirae Asset', w: '+0,26%', y: '+6,6%', p: '−0,1%' },
+];
+const sources = ['Fmarket', 'CafeF', 'Vietstock', 'VnEconomy', 'VnExpress'];
+---
+
+<div class="rp">
+  <aside class="rp__run">
+    <p class="rp__rh">{t.schedule}</p>
+    <p class="rp__rs">{t.when}</p>
+    <ol class="rp__steps">
+      {
+        run.map((s) => (
+          <li data-t={s.t} data-fx="fade">
+            <span class="rp__dot">
+              <i class="rp__spin" data-t={s.t} data-off={s.done} data-temp data-fx="fade" />
+              <svg class="rp__ok" data-t={s.done} data-fx="pop" viewBox="0 0 12 12">
+                <path d="M2.6 6.2 5 8.5l4.4-5" />
+              </svg>
+            </span>
+            <span class="rp__sn">
+              <b>{s.name}</b>
+              <small>{s.note}</small>
+            </span>
+          </li>
+        ))
+      }
+    </ol>
+    <p class="rp__done" data-t="5200" data-fx="fade"><Fragment set:html={t.done} /></p>
+    <div class="rp__src" data-t="900" data-fx="fade">
+      <p>{t.sources}</p>
+      <span>{sources.map((x) => <em>{x}</em>)}</span>
+    </div>
+    <p class="rp__next"><Fragment set:html={t.next} /></p>
+  </aside>
+
+  <section class="rp__page">
+    <div class="rp__skel" data-t="0" data-off="5300" data-temp data-fx="fade">
+      <span class="rp__sk rp__sk--h"></span>
+      <span class="rp__sk"></span>
+      <span class="rp__sk rp__sk--s"></span>
+      <p>{t.waiting}</p>
+    </div>
+
+    <p class="rp__cmd" data-t="5300" data-fx="fade">$ cat thi-truong/tuan-nay.log</p>
+    <h3 class="rp__h" data-t="5400">{t.h}</h3>
+    <p class="rp__lead" data-t="5650" data-fx="fade"><Fragment set:html={t.lead} /></p>
+
+    <div class="rp__cards">
+      {
+        groups.map((g) => {
+          const max = Math.max(...g.bars.map(Math.abs));
+          return (
+            <article class="rp__card" data-t={g.t} data-fx="pop">
+              <p class="rp__gn">
+                {g.name} <span>· {t.funds(g.n)}</span>
+              </p>
+              <p class:list={['rp__big', g.neg ? 'dn' : 'up']}>{dec(g.week)}</p>
+              <p class="rp__gs">{t.median(g.up, g.down)}</p>
+              <p class="rp__gy">
+                {t.ytd} <b class={g.ytd.startsWith('+') ? 'up' : 'dn'}>{dec(g.ytd)}</b>
+              </p>
+              <div class="rp__chart" data-t={BARS} data-fx="state" aria-hidden="true">
+                {g.bars.map((v, i) => (
+                  <i class={v >= 0 ? 'p' : 'n'} style={`--v:${Math.max(0.04, Math.abs(v) / max).toFixed(3)};--d:${i * 45}ms`}>
+                    <b />
+                  </i>
+                ))}
+              </div>
+            </article>
+          );
+        })
+      }
+    </div>
+
+    <p class="rp__cap" data-t={BARS} data-fx="fade">{t.cap}</p>
+
+    <div class="rp__tbl" data-t="7500" data-fx="fade">
+      <p class="rp__tt">{t.all}</p>
+      <div class="rp__tr rp__thd">{t.thead.map((h) => <span>{h}</span>)}</div>
+      {
+        table.map((r, i) => (
+          <div class="rp__tr" data-t={7600 + i * 120} data-fx="fade">
+            <span>
+              <b>{r.code}</b> {r.co}
+            </span>
+            <span class="up">{dec(r.w)}</span>
+            <span>{dec(r.y)}</span>
+            <span class:list={{ new: r.high }}>{r.high ? t.newHigh : dec(r.p)}</span>
+          </div>
+        ))
+      }
+    </div>
+    <p class="rp__mv" data-t="7900" data-fx="fade">
+      <span>{t.movers}</span>
+      {
+        movers.map((m) => (
+          <em>
+            <b>{m.code}</b> {dec(m.v)}
+          </em>
+        ))
+      }
+    </p>
+  </section>
+</div>
+
+<style>
+  .rp {
+    --ac: #1457e6;
+    --rp-ink: #0b2545;
+    --rp-muted: #5b6b82;
+    --rp-line: #e4eaf3;
+    --soft: #f5f8ff;
+    --up: #0a8f5f;
+    --down: #d83a40;
+    --term: #0b1a33;
+    --term-ink: #d7e3ff;
+    --pos: #1457e6;
+    --neg: #c77c00;
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: 19.5em 1fr;
+    background: #fff;
+    color: var(--rp-ink);
+  }
+  .up {
+    color: var(--up);
+  }
+  .dn {
+    color: var(--down);
+  }
+
+  /* Run log */
+  .rp__run {
+    display: flex;
+    flex-direction: column;
+    padding: 1.5em 1.4em 1.3em;
+    background:
+      radial-gradient(20em 14em at 0% 0%, rgb(20 87 230 / 0.28), transparent 70%),
+      var(--term);
+    color: var(--term-ink);
+  }
+  .rp__rh {
+    margin: 0;
+    font: 700 1.15em/1.2 var(--font-display);
+    color: #fff;
+  }
+  .rp__rs {
+    margin: 0.3em 0 1.2em;
+    font: 400 0.74em/1.4 var(--font-mono);
+    color: #8ea6d6;
+  }
+  .rp__steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.95em;
+  }
+  .rp__steps li {
+    display: flex;
+    gap: 0.75em;
+    align-items: flex-start;
+  }
+  .rp__dot {
+    position: relative;
+    flex: none;
+    width: 1.35em;
+    height: 1.35em;
+    margin-top: 0.05em;
+  }
+  .rp__spin {
+    position: absolute;
+    inset: 0.1em;
+    border-radius: 50%;
+    border: 0.16em solid #7fa6ff;
+    border-right-color: transparent;
+    animation: pv-spin 0.8s linear infinite;
+  }
+  .rp__ok {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: #18a86f;
+    fill: none;
+    stroke: #fff;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .rp__sn b {
+    display: block;
+    font-size: 0.86em;
+    font-weight: 600;
+    color: #fff;
+  }
+  .rp__sn small {
+    display: block;
+    font: 400 0.7em/1.45 var(--font-mono);
+    color: #9fb3dc;
+  }
+  .rp__done {
+    margin: 1.3em 0 0;
+    padding: 0.65em 0.8em;
+    border-radius: 0.6em;
+    background: rgb(24 168 111 / 0.16);
+    border: 1px solid rgb(24 168 111 / 0.4);
+    font-size: 0.8em;
+    color: #c9f2df;
+  }
+  .rp__done b {
+    color: #fff;
+  }
+  .rp__next {
+    margin: auto 0 0;
+    font: 400 0.7em/1.4 var(--font-mono);
+    color: #7f95c2;
+  }
+  .rp__next b {
+    color: var(--term-ink);
+    font-weight: 500;
+  }
+
+  /* Report page */
+  .rp__page {
+    position: relative;
+    min-width: 0;
+    padding: 1.4em 1.8em 1.2em;
+    display: flex;
+    flex-direction: column;
+  }
+  .rp__skel {
+    position: absolute;
+    inset: 1.4em 1.8em auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6em;
+  }
+  .rp__sk {
+    display: block;
+    height: 0.9em;
+    width: 80%;
+    border-radius: 0.3em;
+    background: linear-gradient(90deg, var(--soft), #e9eef8, var(--soft));
+  }
+  .rp__sk--h {
+    height: 1.6em;
+    width: 55%;
+  }
+  .rp__sk--s {
+    width: 45%;
+  }
+  .rp__skel p {
+    margin: 0.4em 0 0;
+    font: 400 0.76em/1.4 var(--font-mono);
+    color: var(--rp-muted);
+  }
+  .rp__cmd {
+    margin: 0;
+    font: 500 0.74em/1.4 var(--font-mono);
+    color: var(--ac);
+  }
+  .rp__h {
+    margin: 0.2em 0 0.35em;
+    font: 760 1.75em/1.15 var(--font-display);
+    letter-spacing: -0.015em;
+  }
+  .rp__lead {
+    margin: 0;
+    font-size: 0.86em;
+    line-height: 1.55;
+    color: #26374f;
+    max-width: 44em;
+  }
+  .rp__cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.8em;
+    margin-top: 1em;
+  }
+  .rp__card {
+    padding: 0.85em 0.95em 0.8em;
+    border: 1px solid var(--rp-line);
+    border-radius: 0.85em;
+    background: #fff;
+    box-shadow:
+      0 1px 2px rgb(11 37 69 / 0.06),
+      0 0.5em 1.4em rgb(11 37 69 / 0.06);
+  }
+  .rp__card p {
+    margin: 0;
+  }
+  .rp__gn {
+    font-size: 0.78em;
+    font-weight: 600;
+  }
+  .rp__gn span {
+    color: var(--rp-muted);
+    font-weight: 400;
+  }
+  .rp__big {
+    margin-top: 0.2em !important;
+    font: 700 2.3em/1.05 var(--font-mono);
+    letter-spacing: -0.03em;
+  }
+  .rp__gs,
+  .rp__gy {
+    font-size: 0.7em;
+    color: var(--rp-muted);
+  }
+  .rp__gy b {
+    font-family: var(--font-mono);
+    font-weight: 600;
+  }
+  .rp__chart {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 0.18em;
+    height: 4.4em;
+    margin-top: 0.7em;
+    padding-top: 0.1em;
+    border-top: 1px dashed var(--rp-line);
+  }
+  .rp__chart::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    border-top: 1px solid #c7d2e3;
+  }
+  .rp__chart i {
+    position: relative;
+  }
+  .rp__chart b {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: calc(var(--v) * 47%);
+    border-radius: 0.15em;
+    transition: transform 0.6s var(--ease) var(--d);
+  }
+  .rp__chart .p b {
+    bottom: 50%;
+    background: var(--pos);
+    transform-origin: bottom;
+  }
+  .rp__chart .n b {
+    top: 50%;
+    background: var(--neg);
+    transform-origin: top;
+  }
+  .rp__chart i:last-child b {
+    filter: saturate(1.3) brightness(0.92);
+    box-shadow: 0 0 0 0.12em #fff, 0 0 0 0.22em currentColor;
+  }
+  .rp__chart .p:last-child {
+    color: var(--pos);
+  }
+  .rp__chart .n:last-child {
+    color: var(--neg);
+  }
+  :global(.pv--run) .rp__chart:not(.on) b {
+    transform: scaleY(0);
+  }
+  .rp__cap {
+    margin: 0.6em 0 0 !important;
+    font: 400 0.68em/1.4 var(--font-mono);
+    color: var(--rp-muted);
+  }
+  .rp__src {
+    margin-top: 1.4em;
+  }
+  .rp__src p {
+    margin: 0 0 0.45em;
+    font: 400 0.68em/1.4 var(--font-mono);
+    color: #8ea6d6;
+  }
+  .rp__src span {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35em;
+  }
+  .rp__src em {
+    font-style: normal;
+    font-size: 0.72em;
+    padding: 0.2em 0.6em;
+    border-radius: 99em;
+    border: 1px solid rgb(143 176 255 / 0.35);
+    color: var(--term-ink);
+  }
+  .rp__tbl {
+    margin-top: 0.9em;
+    font-size: 0.74em;
+  }
+  .rp__tt {
+    margin: 0 0 0.35em;
+    font-weight: 700;
+    font-size: 1.05em;
+  }
+  .rp__tr {
+    display: grid;
+    grid-template-columns: 1fr 6em 7em 7em;
+    gap: 0.6em;
+    padding: 0.32em 0;
+    border-bottom: 1px solid var(--rp-line);
+    font-family: var(--font-mono);
+  }
+  .rp__tr > span:not(:first-child) {
+    text-align: right;
+  }
+  .rp__tr b {
+    color: var(--ac);
+    margin-right: 0.3em;
+  }
+  .rp__tr span:first-child {
+    font-family: var(--font-sans);
+    color: var(--rp-muted);
+  }
+  .rp__thd {
+    color: var(--rp-muted);
+    font-family: var(--font-sans);
+    font-size: 0.92em;
+  }
+  .rp__tr .new {
+    color: var(--up);
+    font-family: var(--font-sans);
+    font-weight: 600;
+  }
+  .rp__mv {
+    margin: auto 0 0;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5em;
+    padding-top: 0.7em;
+    border-top: 1px solid var(--rp-line);
+    font-size: 0.76em;
+  }
+  .rp__mv span {
+    color: var(--rp-muted);
+    margin-right: 0.3em;
+  }
+  .rp__mv em {
+    font-style: normal;
+    font-family: var(--font-mono);
+    padding: 0.2em 0.55em;
+    border-radius: 0.4em;
+    background: #fdecec;
+    color: var(--down);
+  }
+  .rp__mv em b {
+    color: var(--rp-ink);
+    margin-right: 0.25em;
+  }
+</style>

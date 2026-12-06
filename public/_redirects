@@ -1,0 +1,12 @@
+/services            /#services         301
+/services/*          /#services         301
+/contact             /#proposal         301
+/assistant           /                 301
+/en/services         /en/#services      301
+/en/services/*       /en/#services      301
+/en/contact          /en/#proposal      301
+/en/assistant        /en/              301
+/projects/lms-trung-tam-lap-trinh     /projects    301
+/projects/lms-trung-tam-lap-trinh/    /projects    301
+/en/projects/lms-trung-tam-lap-trinh  /en/projects 301
+/en/projects/lms-trung-tam-lap-trinh/ /en/projects 301

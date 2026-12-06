@@ -1,0 +1,599 @@
+---
+// Home (design v06, docs/design-v06/home.html): one promise and one form above the fold, proof in the page's one
+// brand band, capabilities tied to running projects, what the proposal contains, services, projects, process,
+// pricing approach, writing, the person, FAQ, and the form again.
+import Base from '../layouts/Base.astro';
+import ProposalForm from '../components/ProposalForm.astro';
+import PostList from '../components/PostList.astro';
+import ProjectCard from '../components/ProjectCard.astro';
+import Icon, { type IconName } from '../components/Icon.astro';
+import { getCollection } from 'astro:content';
+import { SITE, SITE_TEXT } from '../lib/site';
+import { serviceOf } from '../lib/services';
+import { getWork } from '../lib/work';
+import { getLang, lp } from '../i18n';
+
+const lang = getLang(Astro.url);
+const text = SITE_TEXT[lang];
+const turn = text.proposalTurnaround;
+
+// Blog posts are not translated: both locales list every post, each tagged with its own language.
+const posts = (await getCollection('blog', (p) => !p.data.draft)).sort((a, b) => +b.data.date - +a.data.date);
+const firstYear = Math.min(...posts.map((p) => p.data.date.getFullYear()));
+const work = await getWork(lang);
+const featured = work.filter((w) => w.data.featured);
+// The rest follow the service ladder (web → tools → ai).
+const rank = { web: 0, tools: 1, ai: 2 } as const;
+const more = work
+  .filter((w) => !w.data.featured)
+  .sort((a, b) => rank[serviceOf(a.id, a.data.service)] - rank[serviceOf(b.id, b.data.service)] || a.data.order - b.data.order);
+const p = (id: string) => lp(`/projects/${id}`, lang);
+const b = (id: string) => lp(`/blog/${id}`, lang);
+
+const t = {
+  vi: {
+    who: 'kỹ sư AI & fullstack, người xây luyencode.net',
+    kick: 'Cho chủ doanh nghiệp Việt có website hoặc việc làm tay cần cải thiện',
+    h1a: 'Gửi website của bạn. Nhận ',
+    h1b: 'đề xuất cải thiện',
+    h1c: ', miễn phí.',
+    lead: 'Tôi đọc website như khách hàng của bạn, đo bằng công cụ, rồi gửi danh sách cải thiện về kỹ thuật và tính năng, xếp theo mức làm mất khách, kèm báo giá cố định.',
+    notYet: 'Chưa muốn gửi?',
+    seeWork: `Xem ${work.length} dự án đã làm`,
+    peelLabel: 'Minh hoạ: một website mẫu được tách thành bốn lớp, các lỗi được ghim lên từng lớp rồi gom thành bản đề xuất.',
+    peelCap: 'Website mẫu',
+    layers: ['Liên hệ', 'Hình ảnh', 'Nội dung', 'Đầu trang'],
+    shop: 'Tiệm Bánh Mẫu',
+    pins: [
+      ['', 'Lỗi', 'Không có nút liên hệ ở màn hình đầu'],
+      ['q', 'Khách nói', '“Không thấy giá ở đâu cả”'],
+      ['', 'Chậm', '2,1 s trên 4G'],
+      ['gap', 'Thiếu', 'Đặt bánh qua Zalo, cọc VietQR'],
+    ],
+    sheetH: 'Đề xuất cải thiện',
+    tech: 'Kỹ thuật',
+    feat: 'Tính năng',
+    fixed: 'Giá cố định',
+    days: '10 ngày',
+    proofKick: 'Bằng chứng',
+    proofH: 'Tôi tự vận hành sản phẩm của mình, nên tôi biết sản phẩm thật cần gì.',
+    stats: [
+      ['34.000+', 'tài khoản trên luyencode.net, tôi xây và chạy một mình từ 2020'],
+      ['2 triệu+', 'lượt chấm code đã xử lý'],
+      ['25', 'trường học và câu lạc bộ dùng để dạy lập trình'],
+      ['8', 'năm đưa AI từ nghiên cứu vào sản phẩm'],
+    ],
+    where:
+      'Từng làm AI tại <strong>Zalo (VNG)</strong> và <strong>VMO Holdings</strong>. Thạc sĩ <strong>JAIST</strong>, Nhật Bản. Giải Nhì <strong>ACM/ICPC</strong> Việt Nam 2018.',
+    capKick: 'Năng lực, có bằng chứng',
+    capH: 'Mỗi năng lực gắn với một dự án đang chạy và một con số đo được.',
+    caps: [
+      {
+        ic: 'spark',
+        h: 'AI & LLM có rào chắn',
+        p: 'Agent đọc tài liệu, chấm bài, gợi ý mà không giải hộ; có bộ kiểm thử tấn công trước khi bật.',
+        v: '200',
+        l: 'câu hỏi lừa chạy thử, 0 lời giải đầy đủ lộ ra',
+        proof: 'Bằng chứng: AI có rào chắn trên Luyện Code →',
+        href: p('luyencode-ai'),
+      },
+      {
+        ic: 'bolt',
+        h: 'Chấm tự động & tự động hoá',
+        p: 'Máy chấm code, extension, ứng dụng máy tính thay việc lặp lại mỗi ngày.',
+        v: '2 triệu+',
+        l: 'lượt chấm code đã xử lý trên luyencode.net',
+        proof: 'Bằng chứng: TikUp, đăng video hàng loạt →',
+        href: p('tikup'),
+      },
+      {
+        ic: 'globe',
+        h: 'Vận hành trên Cloudflare & VPS',
+        p: 'Một server Go, một PostgreSQL; ngân sách tốc độ kiểm tra tự động; sao lưu có diễn tập khôi phục.',
+        v: '2,5 GB',
+        l: 'RAM cho toàn hệ thống, tính cả máy chấm',
+        proof: 'Bằng chứng: Nâng cấp Luyện Code không dừng hệ thống →',
+        href: p('luyencode'),
+      },
+    ] as { ic: IconName; h: string; p: string; v: string; l: string; proof: string; href: string }[],
+    docKick: 'Bản đề xuất',
+    docH: 'Bản đề xuất gồm những gì',
+    docLead:
+      'Một trang web riêng, viết cho chủ doanh nghiệp đọc, không phải cho lập trình viên. Năm phần, theo đúng thứ tự bạn cần để quyết định. Gửi qua đường link có mật khẩu, mở được trong 45 ngày.',
+    docYours: 'Đề xuất là của bạn: dùng để thuê tôi, thuê người khác, hoặc tự sửa theo danh sách. Không ràng buộc gì.',
+    docGo: 'Nhận đề xuất cho website của tôi',
+    sheetLabel: 'Cấu trúc một bản đề xuất',
+    parts: [
+      ['Tóm tắt và bảng điểm', 'Điểm A–F cho năm mảng: tốc độ, chuyển đổi, uy tín, bảo mật, dữ liệu khách hàng. Kèm những điểm mạnh bạn đang có.'],
+      ['Vấn đề, có bằng chứng', 'Đo trên điện thoại 4G như một khách thật. Mỗi vấn đề có ảnh chụp, con số và nguồn; chỉ giữ những điều đã kiểm lại.'],
+      ['Bạn đang mất gì', 'Ước tính khách thất thoát mỗi tháng, khách nói gì trên Google Maps, và vị trí so với đối thủ cùng khu vực, khi có đủ dữ liệu.'],
+      ['Ý tưởng, kèm việc tự làm được', 'Mỗi ý tưởng gắn với vấn đề nó giải quyết, gồm cả tính năng còn thiếu. Kèm danh sách việc bạn tự sửa ngay, miễn phí.'],
+      ['Ba gói và bước tiếp theo', 'Ba gói theo mức độ, có giá. Bước tiếp theo là một cuộc gọi 20 phút, không bắt buộc.'],
+    ],
+    score: 'Tốc độ D · Chuyển đổi C · Bảo mật F',
+    quote: '“Màn hình đầu không có nút liên hệ”',
+    svcKick: 'Dịch vụ',
+    svcH: 'Ba việc tôi nhận làm, mỗi việc đều có sản phẩm thật làm bằng chứng.',
+    done: 'Đã làm',
+    svc: [
+      {
+        id: 'web',
+        h: 'Chẩn đoán & nâng cấp website',
+        who: 'Cho website ít khách tìm thấy, tải chậm, chia sẻ lên Zalo bị xấu, hoặc có người xem mà không ai liên hệ.',
+        body: 'Bắt đầu bằng một bản đề xuất miễn phí. Tôi mở website của bạn như một khách lần đầu ghé, đo tốc độ, Google, bảo mật và đường liên hệ, rồi xem bạn còn thiếu tính năng gì: đặt lịch, thanh toán VietQR, nút Zalo, trang quản trị.',
+        li: [`Bản đề xuất có bằng chứng cho từng vấn đề, gửi trong ${turn}`, 'Phạm vi và giá cố định theo đề xuất, thường xong trong 1 đến 2 tuần', 'Số đo trước và sau cho từng thay đổi'],
+        proof: [
+          ['Nhận đề xuất miễn phí', lp('/#proposal', 'vi')],
+          ['Tôi kiểm tra website những gì', b('cham-website-nhu-cham-code')],
+        ],
+      },
+      {
+        id: 'tools',
+        h: 'Phần mềm & công cụ theo yêu cầu',
+        who: 'Cho shop online, đội vận hành, trung tâm đào tạo có việc làm tay lặp lại mỗi ngày.',
+        body: 'Việc gì nhân viên đang làm tay theo các bước cố định thì làm thành công cụ. Extension Chrome đăng sản phẩm hàng loạt. App máy tính tải và xử lý ảnh, video hàng loạt. Hệ thống web có thanh toán VietQR tự xác nhận.',
+        li: ['Bản chạy thử mỗi tuần trên dữ liệu thật của bạn', 'Hướng dẫn sử dụng bằng tiếng Việt cho nhân viên', 'Mã nguồn và quyền quản trị thuộc về bạn'],
+        proof: [
+          ['TikUp: đăng video hàng loạt', p('tikup')],
+          ['Tải ảnh sản phẩm hàng loạt', p('tik-scrape')],
+        ],
+      },
+      {
+        id: 'ai',
+        h: 'AI Agent cho doanh nghiệp',
+        who: 'Cho doanh nghiệp có nhiều câu hỏi lặp lại, nhiều tài liệu phải đọc, hoặc khâu duyệt và soạn nội dung tốn người.',
+        body: 'AI làm thay các việc cần đọc hiểu và đánh giá: trả lời khách đúng theo tài liệu và dẫn nguồn, duyệt và soạn nội dung, đọc hoá đơn, hợp đồng, bản ghi âm. Mỗi agent có rào chắn và bộ kiểm thử riêng.',
+        li: ['Chạy thử 2 tuần trên dữ liệu thật trước khi làm lớn', 'Bảng đo độ chính xác và chi phí cho mỗi lượt xử lý', 'Bộ kiểm thử tấn công chạy trước mỗi lần cập nhật'],
+        proof: [
+          ['AI có rào chắn trên Luyện Code', p('luyencode-ai')],
+          ['Hỏi đáp trên tài liệu doanh nghiệp', p('nexusai')],
+          ['Chấm nói và viết tiếng Anh', p('linguistai')],
+        ],
+      },
+    ],
+    upkeep: 'Mỗi dịch vụ kết thúc bằng một gói bảo trì hằng tháng, tuỳ chọn.',
+    workKick: 'Dự án',
+    workH: 'Đang chạy thật, có người dùng thật.',
+    workAll: 'Xem tất cả dự án',
+    procKick: 'Cách làm việc',
+    procH: 'Bạn luôn biết dự án đang ở đâu.',
+    procP:
+      'Tôi viết yêu cầu trước khi viết code, và dùng AI agents trong một quy trình có kiểm soát: mỗi thay đổi có test, có ảnh chụp màn hình và được tôi review trước khi tới tay bạn. Một người làm được khối lượng của một nhóm nhỏ, mà bạn chỉ cần nói chuyện với một người.',
+    procLink: 'Tôi dùng AI agents thế nào',
+    steps: [
+      ['Ngày 0', 'Gửi website, nhận đề xuất', 'Hai ô và một nút. Miễn phí.'],
+      [`Trong ${turn}`, 'Nhận bản đề xuất', 'Có bằng chứng cho từng vấn đề, qua Zalo hoặc email.'],
+      ['Sau khi bạn đồng ý', 'Chốt phạm vi, giá cố định', 'Mỗi hạng mục có số đo và tiêu chí xong.'],
+      ['Thường 1 đến 2 tuần', 'Làm theo tuần, bàn giao', 'Mỗi tuần một bản chạy thử. Mã nguồn và tài khoản thuộc về bạn.'],
+    ],
+    priceKick: 'Báo giá minh bạch',
+    priceH: 'Giá cố định, chốt trước khi làm.',
+    priceP: 'Mỗi báo giá ghi phạm vi, giá và thời gian. Không tính theo giờ, không phát sinh.',
+    prices: [
+      ['Bản đề xuất', '0 đ', ['Một bản cho mỗi website', `Trong ${turn}`, 'Không ràng buộc']],
+      ['Sửa và nâng cấp website', 'Theo phạm vi đề xuất', ['Phạm vi và giá cố định theo đề xuất', 'Thường xong trong 1 đến 2 tuần', 'Số đo trước và sau']],
+      ['Công cụ, hệ thống, AI agent', 'Báo giá theo phạm vi', ['AI agent: 2 tuần chạy thử trên dữ liệu thật', 'Bản chạy thử mỗi tuần', 'Bảo trì hằng tháng, tuỳ chọn']],
+    ] as [string, string, string[]][],
+    guar: [
+      ['Một bản đề xuất miễn phí cho mỗi website', 'Không giới hạn theo tuần, không cần thẻ.'],
+      ['Không ràng buộc', 'Đề xuất là của bạn dù có thuê tôi hay không.'],
+      ['Phạm vi và giá cố định', 'Chốt trước khi làm, không phát sinh bất ngờ.'],
+      ['Mã nguồn và tài khoản là của bạn', 'Kèm tài liệu bàn giao.'],
+      ['Trả lời trong 1 ngày làm việc', `Đề xuất trong ${turn}.`],
+    ],
+    blogKick: 'Blog kỹ thuật',
+    blogH: `Viết về những gì tôi làm, từ ${firstYear}.`,
+    blogAll: `Tất cả ${posts.length} bài viết`,
+    meKick: 'Người bạn sẽ làm việc cùng',
+    meH: 'Chào, tôi là Hiếu.',
+    meP: 'Tôi làm AI được 8 năm: nhận dạng giọng nói cho trợ lý ảo Kiki ở Zalo, hệ thống RAG và AI agents cho doanh nghiệp ở VMO. Ngoài giờ, tôi xây và tự vận hành Luyện Code cho học sinh cả nước. Giờ tôi nhận dự án trọn gói, từ AI tới web tới hạ tầng.',
+    meMore: 'Đọc thêm về tôi',
+    meAlt: 'Chân dung Hiếu Nguyễn vẽ chì',
+    faqKick: 'Câu hỏi thường gặp',
+    faqH: 'Trước khi bạn gửi website',
+    faq: [
+      ['Bản đề xuất có thật sự miễn phí không?', `Có. Mỗi website một bản đề xuất miễn phí, gửi trong ${turn}. Tôi kiểm lại từng nhận định trước khi gửi. Bạn không phải ký hay cam kết gì.`],
+      ['Tôi nhận được gì trong bản đề xuất?', 'Năm phần: tóm tắt với bảng điểm A–F (tốc độ, chuyển đổi, uy tín, bảo mật, dữ liệu khách hàng); các vấn đề kèm ảnh chụp, con số và nguồn; ước tính khách đang mất, đánh giá Google Maps và đối thủ cùng khu vực; ý tưởng giải quyết cùng những việc bạn tự làm được ngay; và ba gói có giá cùng bước tiếp theo.'],
+      ['Bạn có quét hay thử tấn công website của tôi không?', 'Không. Tôi chỉ xem những gì trình duyệt của một khách bình thường nhận được, cùng dữ liệu công khai như DNS và danh sách lỗ hổng đã công bố. Kiểm thử bảo mật sâu hơn chỉ làm khi bạn đồng ý bằng văn bản.'],
+      ['Tôi có phải thuê bạn làm không?', 'Không. Đề xuất là của bạn: dùng để thuê tôi, thuê người khác, hoặc tự sửa theo danh sách.'],
+      ['Giá bao nhiêu?', 'Bản đề xuất có ba gói kèm giá tham khảo. Phạm vi và giá cố định được chốt trong báo giá sau khi bạn đọc đề xuất. Việc sửa website thường xong trong 1 đến 2 tuần; thời gian chính xác nằm trong báo giá.'],
+      ['Nếu tôi chưa có website, hoặc cần công cụ, AI agent thì sao?', 'Nhắn tin hoặc gửi email, tôi trả lời trong 1 ngày làm việc. Với AI agent, tôi luôn bắt đầu bằng 2 tuần chạy thử trên dữ liệu thật, đo độ chính xác và chi phí cho mỗi lượt xử lý.'],
+      ['Tin nhắn của tôi tới ai?', 'Tới thẳng điện thoại của tôi qua Telegram, và tôi trả lời từ đó. Tôi không nghe máy trong giờ làm việc, nên hãy nhắn tin bất cứ lúc nào, gọi sau 18:00.'],
+      ['Mã nguồn và tài khoản sau khi xong thuộc về ai?', 'Thuộc về bạn: mã nguồn, quyền quản trị và tài liệu đều bàn giao đầy đủ.'],
+    ],
+    ctaH: `Gửi website của bạn, nhận đề xuất trong ${turn}.`,
+    ctaP: 'Chưa có website, hoặc cần một công cụ hay AI agent? Nhắn tin hoặc gửi email, tôi trả lời trong 1 ngày làm việc.',
+    chat: 'Nhắn tin ngay',
+    mail: 'Gửi email',
+  },
+  en: {
+    who: 'AI & fullstack engineer, builder of luyencode.net',
+    kick: 'For business owners in Vietnam whose website or manual work needs improving',
+    h1a: 'Send your website. Get a free ',
+    h1b: 'improvement proposal',
+    h1c: '.',
+    lead: 'I read your website the way your customers do, measure it with tools, then send a list of engineering and feature improvements, ranked by how many customers each one costs you, with a fixed price.',
+    notYet: 'Not ready to send?',
+    seeWork: `See ${work.length} past projects`,
+    peelLabel: 'Illustration: a sample website split into four layers; problems are pinned to each layer, then gathered into a proposal.',
+    peelCap: 'Sample website',
+    layers: ['Contact', 'Images', 'Content', 'Header'],
+    shop: 'Sample Bakery',
+    pins: [
+      ['', 'Error', 'No contact button on the first screen'],
+      ['q', 'Customer', '“I can’t find the prices anywhere”'],
+      ['', 'Slow', '2.1 s on 4G'],
+      ['gap', 'Missing', 'Cake orders over Zalo, VietQR deposit'],
+    ],
+    sheetH: 'Improvement proposal',
+    tech: 'Engineering',
+    feat: 'Features',
+    fixed: 'Fixed price',
+    days: '10 days',
+    proofKick: 'Proof',
+    proofH: 'I run my own products, so I know what a real product needs.',
+    stats: [
+      ['34,000+', 'accounts on luyencode.net, which I have built and run on my own since 2020'],
+      ['2 million+', 'code submissions judged'],
+      ['25', 'schools and clubs that use it to teach programming'],
+      ['8', 'years taking AI from research into products'],
+    ],
+    where:
+      'Worked on AI at <strong>Zalo (VNG)</strong> and <strong>VMO Holdings</strong>. MSc from <strong>JAIST</strong>, Japan. Second prize, <strong>ACM/ICPC</strong> Vietnam 2018.',
+    capKick: 'Skills, with proof',
+    capH: 'Each skill is tied to a running project and a measured number.',
+    caps: [
+      {
+        ic: 'spark',
+        h: 'AI & LLMs with guardrails',
+        p: 'Agents that read documents, grade work and give hints without solving the task; attack-tested before switch-on.',
+        v: '200',
+        l: 'trick questions run, 0 full solutions leaked',
+        proof: 'Proof: guarded AI on Luyện Code →',
+        href: p('luyencode-ai'),
+      },
+      {
+        ic: 'bolt',
+        h: 'Automated judging & automation',
+        p: 'Code judges, browser extensions and desktop apps that replace repetitive daily work.',
+        v: '2 million+',
+        l: 'code submissions judged on luyencode.net',
+        proof: 'Proof: TikUp, bulk video posting →',
+        href: p('tikup'),
+      },
+      {
+        ic: 'globe',
+        h: 'Running on Cloudflare & a VPS',
+        p: 'One Go server, one PostgreSQL; an automated speed budget; backups with rehearsed restores.',
+        v: '2.5 GB',
+        l: 'RAM for the whole system, judge included',
+        proof: 'Proof: upgrading Luyện Code without downtime →',
+        href: p('luyencode'),
+      },
+    ] as { ic: IconName; h: string; p: string; v: string; l: string; proof: string; href: string }[],
+    docKick: 'The proposal',
+    docH: 'What’s in the proposal',
+    docLead:
+      'A private web page written for a business owner to read, not a developer. Five parts, in the order you need them to make a decision. Sent as a password-protected link that stays open for 45 days.',
+    docYours: 'The proposal is yours: use it to hire me, hire someone else, or work through the list yourself. No strings attached.',
+    docGo: 'Get a proposal for my website',
+    sheetLabel: 'Outline of a proposal',
+    parts: [
+      ['Summary and scorecard', 'An A–F grade for five areas: speed, conversion, trust, security, customer data. Plus the strengths you already have.'],
+      ['Problems, with evidence', 'Measured on a 4G phone, as a real customer would. Every problem has a screenshot, a number and a source; only what was checked twice stays in.'],
+      ['What it costs you', 'Estimated customers lost each month, what people say on Google Maps, and how you compare with competitors nearby, when there is enough data.'],
+      ['Ideas, plus what you can do yourself', 'Each idea is tied to the problems it solves, including missing features. Plus a list of fixes you can make today, for free.'],
+      ['Three packages and a next step', 'Three priced packages by scope. The next step is a 20-minute call, only if you want it.'],
+    ],
+    score: 'Speed D · Conversion C · Security F',
+    quote: '“No contact button on the first screen”',
+    svcKick: 'Services',
+    svcH: 'Three things I take on, each backed by a real product.',
+    done: 'Done before',
+    svc: [
+      {
+        id: 'web',
+        h: 'Website diagnosis & upgrade',
+        who: 'For websites few people find, that load slowly, look broken when shared on Zalo, or get visitors but no enquiries.',
+        body: 'It starts with a free proposal. I open your website as a first-time visitor, measure speed, Google, security and contact paths, then look at the features you are missing: booking, VietQR payments, a Zalo button, an admin page.',
+        li: [`A proposal with evidence for every problem, within ${turn}`, 'Fixed scope and price from the proposal, usually done in 1 to 2 weeks', 'Before and after numbers for every change'],
+        proof: [
+          ['Get a free proposal', lp('/#proposal', 'en')],
+          ['What I check on a website', b('cham-website-nhu-cham-code')],
+        ],
+      },
+      {
+        id: 'tools',
+        h: 'Custom software & tools',
+        who: 'For online shops, operations teams and training centres with manual work repeated every day.',
+        body: 'If your staff do something by hand, following the same fixed steps, I turn it into a tool. A Chrome extension that posts products in bulk. A desktop app that downloads and processes images and videos in bulk. Web systems with VietQR payments that confirm themselves.',
+        li: ['A working build every week, on your real data', 'A user guide in Vietnamese for your staff', 'You own the source code and admin access'],
+        proof: [
+          ['TikUp: bulk video posting', p('tikup')],
+          ['Bulk product-photo downloads', p('tik-scrape')],
+        ],
+      },
+      {
+        id: 'ai',
+        h: 'AI agents for business',
+        who: 'For businesses with many repeated questions, many documents to read, or reviewing and writing work that takes people’s time.',
+        body: 'AI takes over work that needs reading and judgement: answering customers from your documents with sources, reviewing and drafting content, reading invoices, contracts and recordings. Every agent has its own guardrails and test suite.',
+        li: ['A 2-week trial on real data before going big', 'Accuracy and cost per run, measured', 'An attack test suite that runs before every update'],
+        proof: [
+          ['Guarded AI on Luyện Code', p('luyencode-ai')],
+          ['Q&A over company documents', p('nexusai')],
+          ['Grading English speaking and writing', p('linguistai')],
+        ],
+      },
+    ],
+    upkeep: 'Every service can end with an optional monthly maintenance plan.',
+    workKick: 'Projects',
+    workH: 'Running for real, with real users.',
+    workAll: 'See all projects',
+    procKick: 'How I work',
+    procH: 'You always know where the project stands.',
+    procP:
+      'I write the requirements before the code, and use AI agents inside a controlled process: every change has tests and screenshots, and I review it before it reaches you. One person delivers the output of a small team, and you only ever talk to one person.',
+    procLink: 'How I use AI agents',
+    steps: [
+      ['Day 0', 'Send your website', 'Two fields and a button. Free.'],
+      [`Within ${turn}`, 'Get the proposal', 'Evidence for every problem, by Zalo or email.'],
+      ['Once you agree', 'Fix the scope and price', 'Every item has a measure and a definition of done.'],
+      ['Usually 1 to 2 weeks', 'Weekly builds, then handover', 'A working build every week. You own the code and accounts.'],
+    ],
+    priceKick: 'Clear pricing',
+    priceH: 'A fixed price, agreed before work starts.',
+    priceP: 'Every quote states scope, price and time. No hourly billing, no surprise extras.',
+    prices: [
+      ['The proposal', '0 ₫', ['One per website', `Within ${turn}`, 'No obligation']],
+      ['Website fixes & upgrades', 'Priced from the proposal', ['Fixed scope and price from the proposal', 'Usually done in 1 to 2 weeks', 'Before and after numbers']],
+      ['Tools, systems, AI agents', 'Quoted by scope', ['AI agents: a 2-week trial on real data', 'A working build every week', 'Optional monthly maintenance']],
+    ] as [string, string, string[]][],
+    guar: [
+      ['One free proposal per website', 'No weekly limit, no card needed.'],
+      ['No obligation', 'The proposal is yours whether you hire me or not.'],
+      ['Fixed scope and price', 'Agreed before work starts, no surprises.'],
+      ['You own the code and accounts', 'With handover documentation.'],
+      ['A reply within 1 working day', `A proposal within ${turn}.`],
+    ],
+    blogKick: 'Engineering blog',
+    blogH: `Writing about what I build, since ${firstYear}.`,
+    blogAll: `All ${posts.length} posts`,
+    meKick: 'Who you’ll work with',
+    meH: 'Hi, I’m Hiếu.',
+    meP: 'I have worked on AI for 8 years: speech recognition for the Kiki voice assistant at Zalo, RAG systems and AI agents for businesses at VMO. Outside work, I built and run Luyện Code for students across Vietnam. Now I take on whole projects, from AI to web to infrastructure.',
+    meMore: 'More about me',
+    meAlt: 'Pencil portrait of Hiếu Nguyễn',
+    faqKick: 'FAQ',
+    faqH: 'Before you send your website',
+    faq: [
+      ['Is the proposal really free?', `Yes. One free proposal per website, sent within ${turn}. I check every claim before it goes out. You sign and commit to nothing.`],
+      ['What’s in the proposal?', 'Five parts: a summary with an A–F scorecard (speed, conversion, trust, security, customer data); the problems, each with a screenshot, a number and a source; estimated lost customers, Google Maps reviews and nearby competitors; ideas to fix them plus what you can do yourself today; and three priced packages with a next step.'],
+      ['Do you scan or attack my website?', 'No. I only look at what an ordinary visitor’s browser receives, plus public data such as DNS and published vulnerability lists. Deeper security testing happens only with your written consent.'],
+      ['Do I have to hire you?', 'No. The proposal is yours: use it to hire me, hire someone else, or work through the list yourself.'],
+      ['How much does it cost?', 'The proposal includes three packages with indicative prices. The fixed scope and price go in the quote after you have read the proposal. Website fixes usually take 1 to 2 weeks; the exact time is in the quote.'],
+      ['What if I have no website, or need a tool or an AI agent?', 'Send a message or an email and I reply within 1 working day. For AI agents I always start with a 2-week trial on real data, measuring accuracy and cost per run.'],
+      ['Who reads my messages?', 'They go straight to my phone through Telegram, and I reply from there. I can’t take calls during office hours, so message any time; calls after 6 pm Vietnam time.'],
+      ['Who owns the code and accounts afterwards?', 'You do: source code, admin access and documentation are all handed over.'],
+    ],
+    ctaH: `Send your website, get a proposal within ${turn}.`,
+    ctaP: 'No website yet, or need a tool or an AI agent? Send a message or an email and I reply within 1 working day.',
+    chat: 'Message me',
+    mail: 'Send an email',
+  },
+}[lang];
+const pinPos = ['left:42%;top:2%', 'left:0;top:27%', 'left:0;top:49%', 'left:0;top:72%'];
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'ProfessionalService',
+  name: 'behitek',
+  url: new URL(lp('/', lang), SITE.url).toString(),
+  email: SITE.email,
+  telephone: SITE.phone,
+  areaServed: 'VN',
+  founder: { '@type': 'Person', name: SITE.personAscii, alternateName: SITE.person },
+  description: text.description,
+};
+---
+
+<Base jsonLd={jsonLd}>
+  <section class="hero hero--home" id="proposal">
+    <div class="wrap hero__in">
+      <div>
+        <p class="who"><img src="/images/me.webp" alt="" width="40" height="40" /><span><b>{SITE.person}</b>, {t.who}</span></p>
+        <p class="kick">{t.kick}</p>
+        <h1>{t.h1a}<span class="hl">{t.h1b}</span>{t.h1c}</h1>
+        <p class="lead">{t.lead}</p>
+        <ProposalForm variant="hero" id="h" />
+        <p class="hero__sec">{t.notYet} <a href={lp('/projects', lang)}>{t.seeWork}<Icon name="arrow" sm /></a></p>
+      </div>
+      <div class="peel" role="img" aria-label={t.peelLabel}>
+        <span class="peel__cap">{t.peelCap}</span>
+        <div class="peel__stage">
+          <div class="peel__stack">
+            <div class="peel__layer"><b>{t.layers[0]}</b></div>
+            <div class="peel__layer"><b>{t.layers[1]}</b></div>
+            <div class="peel__layer"><b>{t.layers[2]}</b></div>
+            <div class="peel__layer"><b>{t.layers[3]}</b>{t.shop}<i></i><i class="b"></i></div>
+          </div>
+        </div>
+        {t.pins.map(([k, tag, s], i) => <div class:list={['pin', { p4: i === 3 }]} style={pinPos[i]}><em class={k || undefined}>{tag}</em>{s}</div>)}
+        <div class="peel__sheet">
+          <h4><Icon name="doc" sm />{t.sheetH}</h4>
+          <ol>
+            <li>{t.tech}<i class="hi"></i></li>
+            <li>&nbsp;<i class="hi" style="max-width:64%"></i></li>
+            <li>{t.feat}<i class="mid"></i></li>
+            <li>&nbsp;<i class="mid" style="max-width:52%"></i></li>
+          </ol>
+          <div class="price"><span>{t.fixed}</span><span>{t.days}</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="proof-h">
+    <div class="wrap band__in">
+      <div><p class="kick">{t.proofKick}</p><h2 id="proof-h" style="font:var(--type-heading-1)">{t.proofH}</h2></div>
+      <div>
+        <ul class="stats">{t.stats.map(([v, l]) => <li><div class="stat__v">{v}</div><div class="stat__l">{l}</div></li>)}</ul>
+        <p class="where" style="margin:var(--space-5) 0 0" set:html={t.where} />
+      </div>
+    </div>
+  </section>
+
+  <section class="sec sec--tint" aria-labelledby="cap-h">
+    <div class="wrap">
+      <div class="sec__head"><p class="kick">{t.capKick}</p><h2 id="cap-h">{t.capH}</h2></div>
+      <ul class="caps">
+        {
+          t.caps.map((c) => (
+            <li>
+              <a class="card card--link cap-c" href={c.href}>
+                <span class="cap-c__ic"><Icon name={c.ic} /></span>
+                <h3>{c.h}</h3>
+                <p>{c.p}</p>
+                <div class="cap-c__out"><b>{c.v}</b><span>{c.l}</span></div>
+                <span class="cap-c__proof">{c.proof}</span>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="doc-h">
+    <div class="wrap anat">
+      <div>
+        <p class="kick">{t.docKick}</p>
+        <h2 id="doc-h" style="margin-bottom:var(--space-3)">{t.docH}</h2>
+        <p class="lead" style="margin-bottom:var(--space-4)">{t.docLead}</p>
+        <p class="muted">{t.docYours}</p>
+        <a class="btn btn--primary" href="#proposal">{t.docGo}<Icon name="arrow" sm /></a>
+      </div>
+      <div class="sheet" role="group" aria-label={t.sheetLabel}>
+        <div class="sheet__hd"><Icon name="doc" sm /><span>{t.sheetH}</span><span>yourcompany.com</span></div>
+        <ol>
+          {
+            t.parts.map(([h, d], i) => (
+              <li>
+                <div>
+                  <h3>{h}</h3>
+                  <p>{d}</p>
+                  {i === 0 && <p class="mono" style="margin-top:var(--space-2)">{t.score}</p>}
+                  {i === 1 && <blockquote>{t.quote}</blockquote>}
+                </div>
+              </li>
+            ))
+          }
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec sec--tint" id="services" aria-labelledby="svc-h">
+    <div class="wrap">
+      <div class="sec__head"><p class="kick">{t.svcKick}</p><h2 id="svc-h">{t.svcH}</h2></div>
+      {
+        t.svc.map((s) => (
+          <article class="svc" id={`services-${s.id}`}>
+            <div><h3>{s.h}</h3><p class="svc__who">{s.who}</p></div>
+            <div>
+              <p style="margin:0">{s.body}</p>
+              <ul>{s.li.map((x) => <li><Icon name="check" sm />{x}</li>)}</ul>
+            </div>
+            <div class="svc__proof"><h4>{t.done}</h4>{s.proof.map(([l, h]) => <a href={h}>{l}</a>)}</div>
+          </article>
+        ))
+      }
+      <p class="muted" style="margin:0">{t.upkeep}</p>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="work-h">
+    <div class="wrap">
+      <div class="sec__head" style="max-width:none;display:flex;flex-wrap:wrap;gap:var(--space-3) var(--space-6);align-items:end;justify-content:space-between">
+        <div><p class="kick">{t.workKick}</p><h2 id="work-h">{t.workH}</h2></div>
+        <a class="btn btn--line" href={lp('/projects', lang)}>{t.workAll}<Icon name="arrow" sm /></a>
+      </div>
+      <ul class="pj pj--feat" style="margin-bottom:var(--space-4)">{featured.map((w) => <ProjectCard w={w} />)}</ul>
+      <ul class="pj">{more.map((w) => <ProjectCard w={w} />)}</ul>
+    </div>
+  </section>
+
+  <section class="sec sec--tint" aria-labelledby="proc-h">
+    <div class="wrap">
+      <div class="sec__head">
+        <p class="kick">{t.procKick}</p>
+        <h2 id="proc-h">{t.procH}</h2>
+        <p>{t.procP} <a href={b('phat-trien-phan-mem-cung-ai-agents')}>{t.procLink}</a></p>
+      </div>
+      <ol class="tline">{t.steps.map(([w, h, d]) => <li><div class="when">{w}</div><h3>{h}</h3><p>{d}</p></li>)}</ol>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="price-h">
+    <div class="wrap">
+      <div class="sec__head"><p class="kick">{t.priceKick}</p><h2 id="price-h">{t.priceH}</h2><p>{t.priceP}</p></div>
+      <div class="price3" style="margin-bottom:var(--space-6)">
+        {
+          t.prices.map(([h, amt, li]) => (
+            <div class="card">
+              <h3>{h}</h3>
+              <p class="amt">{amt}</p>
+              <ul>{li.map((x) => <li><Icon name="check" sm />{x}</li>)}</ul>
+            </div>
+          ))
+        }
+      </div>
+      <ul class="guar">{t.guar.map(([h, d]) => <li><Icon name="shield" /><div><b>{h}</b>{d}</div></li>)}</ul>
+    </div>
+  </section>
+
+  <section class="sec sec--tint" aria-labelledby="blog-h">
+    <div class="wrap">
+      <div class="sec__head" style="max-width:none;display:flex;flex-wrap:wrap;gap:var(--space-3) var(--space-6);align-items:end;justify-content:space-between">
+        <div><p class="kick">{t.blogKick}</p><h2 id="blog-h">{t.blogH}</h2></div>
+        <a class="btn btn--line" href={lp('/blog', lang)}>{t.blogAll}<Icon name="arrow" sm /></a>
+      </div>
+      <PostList posts={posts.slice(0, 3)} />
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="me-h">
+    <div class="wrap about">
+      <div>
+        <p class="kick">{t.meKick}</p>
+        <h2 id="me-h" style="margin-bottom:var(--space-3)">{t.meH}</h2>
+        <p class="lead">{t.meP}</p>
+        <a class="btn btn--line" href={lp('/about', lang)}>{t.meMore}</a>
+      </div>
+      <img class="portrait" src="/images/me.webp" alt={t.meAlt} width="380" height="380" loading="lazy" />
+    </div>
+  </section>
+
+  <section class="sec sec--tint" aria-labelledby="faq-h">
+    <div class="wrap">
+      <div class="sec__head"><p class="kick">{t.faqKick}</p><h2 id="faq-h">{t.faqH}</h2></div>
+      <div class="faq">{t.faq.map(([q, a]) => <details><summary>{q}</summary><p>{a}</p></details>)}</div>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="cta-h">
+    <div class="wrap">
+      <div class="card" style="padding:clamp(24px,5vw,48px);display:grid;gap:var(--space-5);grid-template-columns:minmax(0,1fr);box-shadow:var(--shadow-card)">
+        <div>
+          <h2 id="cta-h" style="max-width:24ch;margin-bottom:var(--space-2)">{t.ctaH}</h2>
+          <p class="muted" style="margin:0;max-width:60ch">{t.ctaP}</p>
+        </div>
+        <ProposalForm variant="compact" id="c" />
+        <div class="acts">
+          <button type="button" class="btn btn--line" data-chat-open><Icon name="chat" />{t.chat}</button>
+          <a class="btn btn--line" href={`mailto:${SITE.email}`}><Icon name="mail" />{t.mail}</a>
+          <span class="muted" style="font:var(--type-small)">{SITE.phoneDisplay} · {text.phoneNote.charAt(0).toLowerCase() + text.phoneNote.slice(1)}</span>
+        </div>
+      </div>
+    </div>
+  </section>
+</Base>

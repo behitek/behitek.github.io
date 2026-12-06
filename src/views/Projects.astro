@@ -1,0 +1,103 @@
+---
+import Base from '../layouts/Base.astro';
+import ProjectCard from '../components/ProjectCard.astro';
+import CtaBand from '../components/CtaBand.astro';
+import Crumbs from '../components/Crumbs.astro';
+import { services, serviceOf } from '../lib/services';
+import { getWork } from '../lib/work';
+import { getLang, lp } from '../i18n';
+const lang = getLang(Astro.url);
+const work = await getWork(lang);
+// Grouped by the service each case proves.
+const groups = services(lang).map((s) => ({ ...s, items: work.filter((w) => serviceOf(w.id, w.data.service) === s.id) })).filter(
+  (g) => g.items.length,
+);
+const productNames = new Set(work.map((w) => w.id));
+const OSS = {
+  vi: {
+    'simple-rag': 'RAG tự cài đặt từ đầu, không framework, để hiểu từng bước.',
+    'beam-search-tutorial': 'Khôi phục dấu tiếng Việt bằng n-gram và beam search.',
+    'url-shortener': 'Rút gọn link có thống kê, chạy 100% trên Cloudflare.',
+    behivest: 'Blog tài chính cá nhân với công cụ tính lãi kép, SIP, ngân sách.',
+    beli5: 'Học lập trình cho trẻ em 8–16 tuổi theo kiểu "giải thích như cho bé 5 tuổi".',
+    vidcat: 'Ứng dụng xử lý video hàng loạt với PyQt6 và FFmpeg.',
+  },
+  en: {
+    'simple-rag': 'RAG built from scratch, with no framework, to understand every step.',
+    'beam-search-tutorial': 'Restoring Vietnamese diacritics with n-grams and beam search.',
+    'url-shortener': 'A link shortener with analytics, running 100% on Cloudflare.',
+    behivest: 'A personal-finance blog with calculators for compound interest, SIP and budgeting.',
+    beli5: 'Programming for kids aged 8–16, "explained like I\'m 5".',
+    vidcat: 'A desktop app for batch video processing with PyQt6 and FFmpeg.',
+  },
+}[lang];
+const oss = Object.entries(OSS).map(([name, d]) => ({ name, d, href: `https://github.com/behitek/${name}` }));
+const t = {
+  vi: {
+    title: 'Dự án',
+    description:
+      'Dự án Hiếu Nguyễn đã xây, xếp theo 3 dịch vụ: nâng cấp website (Luyện Code), phần mềm và công cụ cho shop online, AI Agent có rào chắn cho doanh nghiệp.',
+    kicker: 'Dự án',
+    h1: 'Những thứ tôi đã xây và vẫn đang chạy.',
+    lead: 'Mỗi dự án ghi rõ vai trò của tôi, bài toán, cách làm và con số đo được. Dự án của khách hàng doanh nghiệp được viết lại để không lộ thông tin riêng.',
+    jump: 'Theo dịch vụ',
+    seeService: 'Xem dịch vụ',
+    oss: 'Mã nguồn mở và dự án cá nhân',
+  },
+  en: {
+    title: 'Projects',
+    description:
+      'Projects Hiếu Nguyễn has built, grouped by 3 services: website upgrades (Luyện Code), software and tools for online shops, and AI agents with guardrails for businesses.',
+    kicker: 'Projects',
+    h1: 'Things I have built that are still running.',
+    lead: 'Each project spells out my role, the problem, how I solved it and the measured numbers. Projects for business clients are rewritten so that no private information shows.',
+    jump: 'By service',
+    seeService: 'See the service',
+    oss: 'Open source and personal projects',
+  },
+}[lang];
+---
+
+<Base title={t.title} description={t.description}>
+  <section class="hero hero--page">
+    <div class="wrap">
+      <Crumbs items={[{ label: t.title }]} />
+      <p class="kick">{t.kicker}</p>
+      <h1>{t.h1}</h1>
+      <p class="lead">{t.lead}</p>
+    </div>
+  </section>
+  <section class="sec">
+    <div class="wrap">
+      <nav class="jump" aria-label={t.jump}>
+        {groups.map((g) => <a href={`#${g.id}`}>{g.title} <b>{g.items.length}</b></a>)}
+      </nav>
+      {
+        groups.map((g) => (
+          <section class="grp" id={g.id} aria-labelledby={`g-${g.id}`}>
+            <header class="grp__head">
+              <h2 id={`g-${g.id}`}>{g.title}</h2>
+              <p>{g.promise}</p>
+              <a href={lp(g.anchor, lang)}>{t.seeService}</a>
+            </header>
+            <ul class="pj">
+              {g.items.map((w) => <ProjectCard w={w} />)}
+            </ul>
+          </section>
+        ))
+      }
+      <h2 style="margin-bottom:var(--space-2)">{t.oss}</h2>
+      <ul class="oss">
+        {
+          oss.filter((o) => !productNames.has(o.name)).map((o) => (
+            <li>
+              <a href={o.href}>{o.name}</a>
+              <span>{o.d}</span>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </section>
+  <CtaBand />
+</Base>

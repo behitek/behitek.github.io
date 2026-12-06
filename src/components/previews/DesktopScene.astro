@@ -1,0 +1,705 @@
+---
+// tik-scrape, rebuilt from its own Qt theme (ui/theme.py) and widget labels (ui/main_window.py,
+// ui/url_row_widget.py, ui/image_thumb.py). Product photos are drawn; links and products are invented.
+import { getLang } from '../../i18n';
+const lang = getLang(Astro.url);
+const t = {
+  vi: {
+    titles: ['Áo thun cotton basic, cổ tròn', 'Váy hoa nhí dáng xoè, vải lụa', 'Túi da mini khoá nam châm'],
+    app: 'Công cụ tải ảnh sản phẩm',
+    help: 'Trợ giúp',
+    tabs: ['Thu thập', 'Cài đặt'],
+    paste: 'Dán danh sách URL (mỗi URL một dòng):',
+    import: 'Nhập từ file…',
+    clear: 'Xóa danh sách',
+    start: 'Bắt đầu ▶',
+    stop: 'Dừng',
+    retry: 'Chạy lại lỗi (0)',
+    prefix: 'Tiền tố:',
+    waiting: 'Đang chờ…',
+    loading: 'Đang tải 6 ảnh…',
+    loaded: '✓ 6 ảnh',
+    all: 'Chọn tất cả',
+    none: 'Bỏ chọn',
+    saveTo: 'Lưu vào:',
+    choose: 'Chọn thư mục…',
+    saveSel: 'Lưu đã chọn',
+    dlgTitle: 'Lưu xong',
+    saved: 'Đã lưu',
+    images: 'ảnh',
+    into: 'vào:',
+    more: '… và 8 ảnh khác',
+    open: 'Mở thư mục',
+  },
+  en: {
+    titles: ['Basic cotton T-shirt, crew neck', 'Flared floral-print dress, silk', 'Mini leather bag, magnetic clasp'],
+    app: 'Product image downloader',
+    help: 'Help',
+    tabs: ['Collect', 'Settings'],
+    paste: 'Paste a list of URLs (one per line):',
+    import: 'Import from file…',
+    clear: 'Clear list',
+    start: 'Start ▶',
+    stop: 'Stop',
+    retry: 'Retry failed (0)',
+    prefix: 'Prefix:',
+    waiting: 'Waiting…',
+    loading: 'Downloading 6 images…',
+    loaded: '✓ 6 images',
+    all: 'Select all',
+    none: 'Deselect',
+    saveTo: 'Save to:',
+    choose: 'Choose folder…',
+    saveSel: 'Save selected',
+    dlgTitle: 'Saved',
+    saved: 'Saved',
+    images: 'images',
+    into: 'to:',
+    more: '… and 8 more images',
+    open: 'Open folder',
+  },
+}[lang];
+const ART: Record<string, string> = {
+  shirt: 'M8 3 3 6l2 4 2-1v12h10V9l2 1 2-4-5-3c-.6 1.6-2.1 2.5-4 2.5S8.6 4.6 8 3z',
+  dress: 'M9.5 3h5l-1 5.5L19 21H5l5.5-12.5z',
+  bag: 'M5 9h14l-1.3 11.5H6.3zM9 9V7.2a3 3 0 0 1 6 0V9',
+};
+// Six "photos" per product: different framing, light and background, like a real slideshow.
+const shots = [
+  { s: 1, x: 0, y: 4, r: 0, l: 96 },
+  { s: 1.5, x: -6, y: 14, r: -8, l: 92 },
+  { s: 0.8, x: 8, y: 6, r: 6, l: 90 },
+  { s: 1.9, x: 10, y: 24, r: 0, l: 86 },
+  { s: 1.15, x: -4, y: 2, r: 12, l: 94 },
+  { s: 0.95, x: 0, y: 8, r: -4, l: 88 },
+];
+const rows = [
+  {
+    n: 1,
+    title: t.titles[0],
+    id: '1729384756201',
+    prefix: 'ao-thun-basic',
+    art: 'shirt',
+    hue: 24,
+    fg: '#c46a3c',
+    t: 2200,
+    pick: [0, 1, 3, 4],
+  },
+  {
+    n: 2,
+    title: t.titles[1],
+    id: '1729384799413',
+    prefix: 'vay-hoa-nhi',
+    art: 'dress',
+    hue: 340,
+    fg: '#b4536f',
+    t: 3400,
+    pick: [0, 2, 3, 5],
+  },
+  {
+    n: 3,
+    title: t.titles[2],
+    id: '1729384812977',
+    prefix: 'tui-da-mini',
+    art: 'bag',
+    hue: 32,
+    fg: '#7d5130',
+    t: 4600,
+    pick: [0, 1, 4, 5],
+  },
+];
+// Selection clicks, in order (row, shot index).
+const clicks: [number, number][] = [];
+rows.forEach((r, ri) => r.pick.forEach((p) => clicks.push([ri, p])));
+const CLICK0 = 6200;
+const CLICK_STEP = 260;
+const pickAt = (ri: number, si: number) => {
+  const k = clicks.findIndex(([a, b]) => a === ri && b === si);
+  return k < 0 ? null : CLICK0 + k * CLICK_STEP;
+};
+const SAVE = CLICK0 + clicks.length * CLICK_STEP + 500;
+const files = ['ao-thun-basic_001.jpg', 'ao-thun-basic_002.jpg', 'ao-thun-basic_003.jpg', 'ao-thun-basic_004.jpg'];
+---
+
+<div class="ds">
+  <div class="ds__win">
+    <div class="ds__title">
+      <span class="ds__icon">
+        <svg viewBox="0 0 24 24"><rect width="24" height="24" rx="5.5" fill="#0d9488"></rect><path d="M6 9.2c0-.7.5-1.2 1.2-1.2h1.7l1-1.5h4.2l1 1.5h1.7c.7 0 1.2.5 1.2 1.2v6.6c0 .7-.5 1.2-1.2 1.2H7.2c-.7 0-1.2-.5-1.2-1.2z" fill="none" stroke="#fff" stroke-width="1.4"></path><circle cx="12" cy="12.4" r="2.3" fill="none" stroke="#fff" stroke-width="1.4"></circle></svg>
+      </span>
+      <span>{t.app}</span>
+      <span class="ds__wc"><i class="min"></i><i class="max"></i><i class="x"></i></span>
+    </div>
+    <div class="ds__menu"><span>{t.help}</span></div>
+    <div class="ds__tabs"><span class="is-on">{t.tabs[0]}</span><span>{t.tabs[1]}</span></div>
+
+    <div class="ds__body">
+      <div class="ds__in">
+        <p class="ds__lbl">{t.paste}</p>
+        <pre class="ds__urls"><span data-t="300" data-fx="fade">https://shop.example.vn/p/1729384756201</span>
+<span data-t="420" data-fx="fade">https://shop.example.vn/p/1729384799413</span>
+<span data-t="540" data-fx="fade">https://shop.example.vn/p/1729384812977</span>
+<span data-t="660" data-fx="fade">https://shop.example.vn/p/1729384830564</span></pre>
+        <div class="ds__btns">
+          <span class="ds__b">{t.import}</span>
+          <span class="ds__b">{t.clear}</span>
+          <span class="ds__b ds__b--primary" data-t="1100" data-off="1500" data-fx="state">{t.start}</span>
+        </div>
+      </div>
+
+      <div class="ds__act">
+        <span class="ds__b ds__b--danger" data-t="1500" data-off="5800" data-fx="state">{t.stop}</span>
+        <span class="ds__b ds__b--off">{t.retry}</span>
+        <span class="ds__prog"><i data-t="1500" data-fx="state"></i></span>
+        <span class="ds__pl"
+          ><b data-t="1500" data-fx="state" data-count="4" data-from="0" data-dur="4300">4</b> / 4</span
+        >
+      </div>
+
+      <div class="ds__rows">
+        {
+          rows.map((r, ri) => (
+            <div class="ds__row" data-t="1500" data-fx="fade">
+              <div class="ds__top">
+                <span class="ds__idx">{r.n}.</span>
+                <span class="ds__name">{r.title}</span>
+                <span class="ds__id">ID: {r.id}</span>
+                <span class="ds__pf">
+                  {t.prefix}
+                  <span class="ds__edit">{r.prefix}</span>
+                </span>
+                <span class="ds__status">
+                  {r.t - 900 > 1500 && (
+                    <em data-t="1500" data-off={r.t - 900} data-temp data-fx="fade">
+                      {t.waiting}
+                    </em>
+                  )}
+                  <em data-t={Math.max(1500, r.t - 900)} data-off={r.t} data-temp data-fx="fade">
+                    {t.loading}
+                  </em>
+                  <em class="ok" data-t={r.t} data-fx="fade">
+                    {t.loaded}
+                  </em>
+                </span>
+              </div>
+              <div class="ds__strip">
+                {shots.map((sh, si) => {
+                  const at = pickAt(ri, si);
+                  return (
+                    <span class="ds__th" data-t={r.t + si * 70} data-fx="pop" style={`--l:${sh.l}%;--h:${r.hue};--fg:${r.fg}`}>
+                      <svg viewBox="0 0 24 24" style={`transform:translate(${sh.x}%,${sh.y}%) rotate(${sh.r}deg) scale(${sh.s})`}>
+                        <path d={ART[r.art]} />
+                      </svg>
+                      {at !== null && <b class="ds__sel" data-t={at} data-fx="pop" />}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          ))
+        }
+      </div>
+
+      <div class="ds__save">
+        <span class="ds__b">{t.all}</span>
+        <span class="ds__b">{t.none}</span>
+        <span class="ds__sp"></span>
+        <span class="ds__dest">{t.saveTo}</span>
+        <span class="ds__path">D:\Anh-san-pham\2026-11</span>
+        <span class="ds__b">{t.choose}</span>
+        <span class="ds__b ds__b--primary ds__b--save" data-t={SAVE - 300} data-fx="state"
+          >{t.saveSel} (<b data-t={CLICK0} data-fx="state" data-count={clicks.length} data-from="0" data-dur={clicks.length * CLICK_STEP}
+            >{clicks.length}</b
+          >)</span
+        >
+      </div>
+    </div>
+
+    <div class="ds__dlg" data-t={SAVE} data-fx="pop">
+      <div class="ds__dt">{t.dlgTitle}<i class="x"></i></div>
+      <div class="ds__dbody">
+        <span class="ds__info">i</span>
+        <div>
+          <p class="ds__msg">
+            {t.saved} <b>{clicks.length} {t.images}</b> {t.into}
+          </p>
+          <p class="ds__dpath">D:\Anh-san-pham\2026-11</p>
+          <ul class="ds__files">
+            {files.map((f, i) => <li data-t={SAVE + 400 + i * 160}>{f}</li>)}
+            <li class="more" data-t={SAVE + 400 + files.length * 160}>{t.more}</li>
+            <li class="csv" data-t={SAVE + 600 + files.length * 160}>products.csv</li>
+          </ul>
+        </div>
+      </div>
+      <div class="ds__dbtn"><span class="ds__b">{t.open}</span><span class="ds__b ds__b--primary">OK</span></div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .ds {
+    --teal: #0d9488;
+    --primary: #2563eb;
+    --q-text: #1a1d2e;
+    --dim: #64748b;
+    --faint: #a7b2c2;
+    --q-border: #d0d4dc;
+    --border-lt: #b8bdc8;
+    --surface: #f8f9fa;
+    --raised: #e8eaed;
+    position: absolute;
+    inset: 0;
+    padding: 1.2em 1.5em;
+    background:
+      radial-gradient(36em 24em at 15% 0%, rgb(13 148 136 / 0.14), transparent 70%),
+      linear-gradient(160deg, #dfe7ec, #cfd9e0);
+  }
+  .ds__win {
+    position: relative;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    border-radius: 0.55em;
+    border: 1px solid #b9c3cc;
+    box-shadow:
+      0 0.1em 0.3em rgb(15 23 42 / 0.1),
+      0 1.6em 3em -1.2em rgb(15 23 42 / 0.45);
+    overflow: hidden;
+    color: var(--q-text);
+    font-size: 0.86em;
+  }
+  .ds__title {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 0.55em;
+    height: 2.3em;
+    padding-left: 0.8em;
+    background: #fff;
+    font-size: 0.86em;
+  }
+  .ds__icon svg {
+    display: block;
+    width: 1.35em;
+    height: 1.35em;
+  }
+  .ds__wc {
+    margin-left: auto;
+    display: flex;
+    height: 100%;
+  }
+  .ds__wc i {
+    position: relative;
+    width: 3.3em;
+    height: 100%;
+  }
+  .ds__wc .min::after {
+    content: '';
+    position: absolute;
+    left: 1.3em;
+    right: 1.3em;
+    top: 50%;
+    border-top: 1px solid var(--q-text);
+  }
+  .ds__wc .max::after {
+    content: '';
+    position: absolute;
+    inset: 0.8em 1.35em;
+    border: 1px solid var(--q-text);
+    border-radius: 0.1em;
+  }
+  .ds__wc .x::before,
+  .ds__wc .x::after,
+  .ds__dt .x::before,
+  .ds__dt .x::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 0.9em;
+    border-top: 1px solid var(--q-text);
+    transform: translate(-50%, -50%) rotate(45deg);
+  }
+  .ds__wc .x::after,
+  .ds__dt .x::after {
+    transform: translate(-50%, -50%) rotate(-45deg);
+  }
+  .ds__menu {
+    flex: none;
+    padding: 0.3em 0.8em;
+    background: var(--surface);
+    border-block: 1px solid var(--q-border);
+    font-size: 0.82em;
+  }
+  .ds__tabs {
+    flex: none;
+    display: flex;
+    gap: 0.15em;
+    padding: 0.4em 0.6em 0;
+    background: var(--surface);
+    border-bottom: 1px solid var(--q-border);
+    font-size: 0.84em;
+  }
+  .ds__tabs span {
+    padding: 0.45em 1.6em;
+    border: 1px solid var(--q-border);
+    border-bottom: none;
+    color: var(--dim);
+    background: var(--surface);
+  }
+  .ds__tabs .is-on {
+    background: #fff;
+    color: var(--teal);
+    font-weight: 600;
+    box-shadow: inset 0 -2px 0 var(--teal);
+    margin-bottom: -1px;
+  }
+  .ds__body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55em;
+    padding: 0.7em 0.9em 0.7em;
+  }
+  .ds__lbl {
+    margin: 0 0 0.25em;
+    font-size: 0.82em;
+    color: var(--dim);
+  }
+  .ds__urls {
+    margin: 0;
+    height: 4.9em;
+    padding: 0.35em 0.6em;
+    border: 1px solid var(--q-border);
+    border-radius: 0.3em;
+    font: 400 0.84em/1.45 'Cascadia Code', Consolas, var(--font-mono);
+    color: var(--q-text);
+    overflow: hidden;
+  }
+  .ds__btns {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.45em;
+    margin-top: 0.45em;
+  }
+  .ds__b {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.3em 0.95em;
+    border: 1px solid var(--border-lt);
+    border-radius: 0.35em;
+    background: var(--raised);
+    font-size: 0.86em;
+    white-space: nowrap;
+  }
+  .ds__b--primary {
+    background: var(--primary);
+    border-color: #1d4ed8;
+    color: #fff;
+  }
+  .ds__btns .ds__b--primary.on {
+    background: #1e40af;
+    transform: scale(0.96);
+  }
+  .ds__b--danger {
+    background: var(--surface);
+    border-color: var(--q-border);
+    color: #cbd5e1;
+  }
+  .ds__b--danger.on {
+    background: #fee2e2;
+    border-color: #fca5a5;
+    color: #dc2626;
+  }
+  .ds__b--off {
+    background: var(--surface);
+    border-color: #e0e3e8;
+    color: #cbd5e1;
+  }
+  .ds__act {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+  }
+  .ds__prog {
+    flex: 1;
+    height: 1.05em;
+    border-radius: 0.3em;
+    background: #f0f2f5;
+    border: 1px solid var(--q-border);
+    overflow: hidden;
+  }
+  .ds__prog i {
+    display: block;
+    height: 100%;
+    width: 100%;
+    border-radius: 0.2em;
+    background: linear-gradient(90deg, var(--teal), var(--primary));
+  }
+  :global(.pv--run) .ds__prog i:not(.on) {
+    width: 0;
+  }
+  :global(.pv--run) .ds__prog i.on {
+    animation: ds-prog 4.3s linear both;
+  }
+  @keyframes ds-prog {
+    from {
+      width: 0;
+    }
+    to {
+      width: 100%;
+    }
+  }
+  .ds__pl {
+    width: 4em;
+    text-align: center;
+    font-size: 0.82em;
+    color: var(--dim);
+  }
+  .ds__pl b {
+    font-weight: 400;
+  }
+  .ds__rows {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35em;
+  }
+  .ds__row {
+    flex: none;
+    padding: 0.4em 0.6em 0.5em;
+    border: 1px solid #e0e3e8;
+    border-radius: 0.35em;
+    background: #fff;
+  }
+  .ds__top {
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    font-size: 0.8em;
+    white-space: nowrap;
+  }
+  .ds__idx {
+    width: 1.6em;
+    text-align: right;
+    color: var(--faint);
+  }
+  .ds__name {
+    flex: 1;
+    min-width: 0;
+    color: var(--dim);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ds__id {
+    width: 10.5em;
+    color: var(--faint);
+  }
+  .ds__pf {
+    color: var(--dim);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+  }
+  .ds__edit {
+    width: 9em;
+    padding: 0.18em 0.5em;
+    border: 1px solid var(--q-border);
+    border-radius: 0.3em;
+    color: var(--q-text);
+    font-family: var(--font-mono);
+    font-size: 0.95em;
+  }
+  .ds__status {
+    position: relative;
+    width: 8.5em;
+    height: 1.4em;
+  }
+  .ds__status em {
+    position: absolute;
+    right: 0;
+    top: 0.1em;
+    font-style: normal;
+    color: var(--dim);
+  }
+  .ds__status .ok {
+    color: #16a34a;
+    font-weight: 600;
+  }
+  .ds__strip {
+    display: flex;
+    gap: 0.35em;
+    margin-top: 0.4em;
+    padding-left: 2.1em;
+  }
+  .ds__th {
+    position: relative;
+    width: 5.2em;
+    height: 5.2em;
+    flex: none;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    border: 1px solid var(--border-lt);
+    background:
+      radial-gradient(ellipse 42% 9% at 50% 86%, rgb(40 30 20 / 0.16), transparent),
+      radial-gradient(circle at 30% 18%, hsl(var(--h) 70% 99%), transparent 62%),
+      linear-gradient(172deg, hsl(var(--h) 40% var(--l)), hsl(var(--h) 30% calc(var(--l) - 10%)));
+  }
+  .ds__th svg {
+    width: 3.4em;
+    height: 3.4em;
+    fill: var(--fg);
+    stroke: color-mix(in srgb, var(--fg) 70%, black);
+    stroke-width: 0.5;
+    stroke-linejoin: round;
+    filter: drop-shadow(0 0.25em 0.25em rgb(0 0 0 / 0.18));
+  }
+  /* Selected: teal veil, 3px teal frame, tick badge (ImageThumb.paintEvent). */
+  .ds__sel {
+    position: absolute;
+    inset: 0;
+    border: 0.17em solid var(--teal);
+    background: rgb(13 148 136 / 0.1);
+  }
+  .ds__sel::after {
+    content: '';
+    position: absolute;
+    top: 0.2em;
+    right: 0.2em;
+    width: 1.05em;
+    height: 1.05em;
+    border-radius: 50%;
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 6.3 5.1 8.4 9.2 3.8' fill='none' stroke='white' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+        center / 80% no-repeat,
+      var(--teal);
+  }
+  .ds__save {
+    display: flex;
+    align-items: center;
+    gap: 0.45em;
+  }
+  .ds__sp {
+    flex: 1;
+  }
+  .ds__dest {
+    font-size: 0.78em;
+    color: var(--dim);
+  }
+  .ds__path {
+    width: 15em;
+    padding: 0.28em 0.6em;
+    border: 1px solid var(--q-border);
+    border-radius: 0.3em;
+    background: var(--surface);
+    color: var(--dim);
+    font-size: 0.82em;
+  }
+  :global(.pv--run) .ds__b--save:not(.on) {
+    background: var(--primary);
+  }
+  .ds__b--save.on {
+    box-shadow: 0 0 0 0.25em rgb(37 99 235 / 0.25);
+  }
+  .ds__b--save b {
+    font-weight: 600;
+  }
+
+  /* "Lưu xong" message box */
+  .ds__dlg {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 25em;
+    margin: -10em 0 0 -12.5em;
+    background: #fff;
+    border: 1px solid #9aa5b1;
+    border-radius: 0.5em;
+    box-shadow: 0 2em 4em -1em rgb(15 23 42 / 0.5);
+    font-size: 1.08em;
+    z-index: 3;
+  }
+  .ds__dt {
+    position: relative;
+    padding: 0.55em 0.9em;
+    font-size: 0.82em;
+    border-bottom: 1px solid #e0e3e8;
+  }
+  .ds__dt .x {
+    position: absolute;
+    right: 0.6em;
+    top: 50%;
+    width: 1.6em;
+    height: 1.6em;
+    transform: translateY(-50%);
+  }
+  .ds__dbody {
+    display: flex;
+    gap: 0.9em;
+    padding: 1em 1.1em 0.6em;
+  }
+  .ds__info {
+    flex: none;
+    width: 2.1em;
+    height: 2.1em;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--primary);
+    color: #fff;
+    font: 700 1.05em/1 Georgia, serif;
+  }
+  .ds__msg {
+    margin: 0;
+    font-size: 1.2em;
+  }
+  .ds__dpath {
+    margin: 0.15em 0 0.6em;
+    font: 500 0.92em/1.3 var(--font-mono);
+    color: var(--dim);
+  }
+  .ds__files {
+    list-style: none;
+    margin: 0;
+    padding: 0.4em 0.6em;
+    border-radius: 0.35em;
+    background: var(--surface);
+    border: 1px solid #e0e3e8;
+    font: 400 0.8em/1.55 var(--font-mono);
+  }
+  .ds__files li::before {
+    content: '';
+    display: inline-block;
+    width: 0.8em;
+    height: 0.95em;
+    margin-right: 0.5em;
+    vertical-align: -0.12em;
+    border-radius: 0.12em;
+    background: linear-gradient(135deg, #f6c8a8, #8ab4d8);
+  }
+  .ds__files .more {
+    color: var(--dim);
+    font-family: var(--font-sans);
+  }
+  .ds__files .more::before {
+    background: none;
+  }
+  .ds__files .csv {
+    color: #15803d;
+    font-weight: 600;
+  }
+  .ds__files .csv::before {
+    background: #16a34a;
+  }
+  .ds__dbtn {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.45em;
+    padding: 0.5em 1.1em 0.9em;
+  }
+</style>
