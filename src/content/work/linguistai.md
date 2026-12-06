@@ -1,10 +1,10 @@
 ---
 title: AI chấm nói và viết tiếng Anh, giáo viên chỉ soát bài khó
-client: Sản phẩm EdTech (riêng tư)
+client: Sản phẩm EdTech (thông tin khách hàng được bảo mật)
 summary: Một AI agent chấm bài nói và bài viết theo rubric cố định, đưa bằng chứng cho từng điểm số và tự chuyển cho giáo viên những bài nó chưa đủ chắc chắn. Học viên nhận phản hồi ngay khi nộp.
 role: Thiết kế hệ thống AI, lập trình
 period: "2024"
-status: Riêng tư
+status: Dự án bảo mật
 stack: [GPT-4, Claude, Whisper, React]
 facts:
   - { value: "4 kỹ năng", label: "chấm tự động, gồm cả nói và viết" }

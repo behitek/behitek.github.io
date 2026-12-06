@@ -1,10 +1,10 @@
 ---
 title: AI grades English speaking and writing; teachers review only the hard cases
-client: EdTech product (private)
+client: EdTech product (client details confidential)
 summary: An AI agent that grades speaking and writing against a fixed rubric, gives evidence for every score, and passes to teachers the submissions it isn't confident about. Students get feedback as soon as they submit.
 role: AI system design, development
 period: "2024"
-status: Private
+status: Confidential project
 facts:
   - { value: "4 skills", label: "graded automatically, including speaking and writing" }
   - { value: "A few seconds", label: "to get feedback, instead of days waiting for a teacher to grade" }

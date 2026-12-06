@@ -1,5 +1,5 @@
 ---
-title: "Viết lại một online judge 41.000 người dùng: một server Go, một PostgreSQL, không gì khác"
+title: "Viết lại một online judge hơn 34.000 tài khoản: một server Go, một PostgreSQL, không gì khác"
 description: "Vì sao bản viết lại của Luyện Code bỏ Redis, Elasticsearch và Kubernetes, để PostgreSQL làm luôn hàng đợi, tìm kiếm và pub/sub, và cả hệ thống tính cả máy chấm vừa 2,5 GB RAM."
 date: 2026-11-30
 language: "vi"
@@ -7,7 +7,7 @@ category: "Engineering"
 tags: ["Go", "PostgreSQL", "kiến trúc", "online judge", "River"]
 ---
 
-[Luyện Code](/projects/luyencode) là online judge miễn phí tôi vận hành từ 2020: 41.742 tài khoản, 25 trường và câu lạc bộ dùng để dạy, cao điểm 145 bài nộp trong một phút. Không có đội hạ tầng, không có ngân sách cloud. Khi quyết định viết lại, ràng buộc đầu tiên tôi đặt ra không phải tính năng mà là chi phí: **toàn bộ hệ thống phải chạy trên một VPS ở Việt Nam, tối đa 6 vCPU.**
+[Luyện Code](/projects/luyencode) là online judge miễn phí tôi vận hành từ 2020: hơn 34.000 tài khoản, 25 trường và câu lạc bộ dùng để dạy, cao điểm 145 bài nộp trong một phút. Không có đội hạ tầng, không có ngân sách cloud. Khi quyết định viết lại, ràng buộc đầu tiên tôi đặt ra không phải tính năng mà là chi phí: **toàn bộ hệ thống phải chạy trên một VPS ở Việt Nam, tối đa 6 vCPU.**
 
 Bài này nói về những lựa chọn kiến trúc đến từ ràng buộc đó. Chúng áp dụng được cho hầu hết sản phẩm của doanh nghiệp vừa và nhỏ ở Việt Nam, nơi hoá đơn máy chủ hằng tháng quan trọng hơn khả năng phục vụ một triệu người dùng.
 

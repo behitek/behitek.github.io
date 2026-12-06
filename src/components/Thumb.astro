@@ -13,8 +13,8 @@ const BAR: Record<Scene, string> = {
   "extension": "chrome://extensions",
   "desktop": "tik-scrape 1.2.0",
   "report": "tichsan.luyencode.net",
-  "rag": "noi-bo.example",
-  "speaking": "edtech.example",
+  "rag": "Trợ lý tài liệu nội bộ",
+  "speaking": "Chấm nói & viết",
   "aiops": "luyencode.net",
   "voice": "kiki"
 };
@@ -29,7 +29,8 @@ const BODY: Record<Scene, string> = {
   "voice": "<div class=\"thm__body\"><div class=\"bx\"><div class=\"wave\"><i style=\"height:30%\"></i><i style=\"height:60%\"></i><i style=\"height:90%\"></i><i style=\"height:50%\"></i><i style=\"height:100%\"></i><i style=\"height:70%\"></i><i style=\"height:40%\"></i><i style=\"height:85%\"></i><i style=\"height:55%\"></i><i style=\"height:35%\"></i><i style=\"height:75%\"></i><i style=\"height:45%\"></i><i style=\"height:25%\"></i></div></div><div class=\"bx\"><i class=\"ln w70\"></i><i class=\"ln b w50\" style=\"margin-top:1.2cqw\"></i></div></div>"
 };
 const body = BODY[scene].replace('hop-dong.pdf · tr.4', lang === 'vi' ? 'hop-dong.pdf · tr.4' : 'contract.pdf · p.4');
-const bar = lang === 'en' && BAR[scene].endsWith('.example') ? BAR[scene].replace('noi-bo', 'internal') : BAR[scene];
+const BAR_EN: Partial<Record<Scene, string>> = { rag: 'Internal document assistant', speaking: 'Speaking & writing grader' };
+const bar = (lang === 'en' && BAR_EN[scene]) || BAR[scene];
 ---
 
 <div class="thm" aria-hidden="true">
