@@ -1,0 +1,23 @@
+---
+import Base from '../layouts/Base.astro';
+import { lp, UI, type Lang } from '../i18n';
+import { SITE } from '../lib/site';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = UI[lang].notFound;
+---
+
+<Base lang={lang} title={`404 | ${SITE.domain}`} noindex>
+  <div class="wrap" style="padding: 96px 24px; text-align: center;">
+    <div class="sec-kicker" style="margin-bottom: 12px;">{t.code}</div>
+    <h1 style="font-family: var(--display); font-size: clamp(32px, 5vw, 48px); margin-bottom: 14px;">{t.title}</h1>
+    <p style="color: var(--ink-2); max-width: 48ch; margin: 0 auto 28px;">{t.sub}</p>
+    <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
+      <a class="btn-primary" href={lp(lang, '/')}>{t.homeBtn}</a>
+      <a class="btn-ghost" href={lp(lang, '/blog/')}>{t.blogBtn}</a>
+    </div>
+  </div>
+</Base>

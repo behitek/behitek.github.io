@@ -1,12 +1,36 @@
-/services            /#services         301
-/services/*          /#services         301
-/contact             /#proposal         301
-/assistant           /                 301
-/en/services         /en/#services      301
-/en/services/*       /en/#services      301
-/en/contact          /en/#proposal      301
-/en/assistant        /en/              301
-/projects/lms-trung-tam-lap-trinh     /projects    301
-/projects/lms-trung-tam-lap-trinh/    /projects    301
-/en/projects/lms-trung-tam-lap-trinh  /en/projects 301
-/en/projects/lms-trung-tam-lap-trinh/ /en/projects 301
+# Exact static redirects first (highest edge matching performance)
+/en                                        /                                              301
+/en/                                       /                                              301
+/en/about                                  /about/                                        301
+/en/about/                                 /about/                                        301
+/en/blog                                   /blog/                                         301
+/en/blog/                                  /blog/                                         301
+/projects                                  /about/                                        301
+/en/projects                               /about/                                        301
+/services                                  /about/                                        301
+/en/services                               /about/                                        301
+/contact                                   /#live-chat                                    301
+/en/contact                                /#live-chat                                    301
+/assistant                                 /                                              301
+/en/assistant                              /                                              301
+
+# Legacy Vietnamese blog posts -> canonical /vi/blog/<slug>/
+/blog/beam-search                          /vi/blog/beam-search/                          301
+/blog/beam-search/                         /vi/blog/beam-search/                          301
+/blog/cham-website-nhu-cham-code           /vi/blog/cham-website-nhu-cham-code/           301
+/blog/cham-website-nhu-cham-code/          /vi/blog/cham-website-nhu-cham-code/           301
+/blog/online-judge-mot-vps                 /vi/blog/online-judge-mot-vps/                 301
+/blog/online-judge-mot-vps/                /vi/blog/online-judge-mot-vps/                 301
+/blog/phat-trien-phan-mem-cung-ai-agents   /vi/blog/phat-trien-phan-mem-cung-ai-agents/   301
+/blog/phat-trien-phan-mem-cung-ai-agents/  /vi/blog/phat-trien-phan-mem-cung-ai-agents/   301
+/blog/python-decorator                     /vi/blog/python-decorator/                     301
+/blog/python-decorator/                    /vi/blog/python-decorator/                     301
+/blog/thanh-toan-vietqr-tu-dong            /vi/blog/thanh-toan-vietqr-tu-dong/            301
+/blog/thanh-toan-vietqr-tu-dong/           /vi/blog/thanh-toan-vietqr-tu-dong/           301
+
+# Splat redirects last
+/en/blog/*                                 /blog/:splat                                   301
+/projects/*                                /about/                                        301
+/en/projects/*                             /about/                                        301
+/services/*                                /about/                                        301
+/en/services/*                             /about/                                        301

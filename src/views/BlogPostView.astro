@@ -1,0 +1,326 @@
+---
+import { render } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import { estimateReadingMinutes, formatDate, lp, UI, type Lang } from '../i18n';
+import { getAllPosts, postCanonicalPath, postSlug, toPostSummary, type BlogEntry } from '../lib/blog';
+import { SITE } from '../lib/site';
+
+interface Props {
+  entry: BlogEntry;
+  lang: Lang;
+}
+
+const { entry, lang } = Astro.props;
+const t = UI[lang];
+const { Content, headings } = await render(entry);
+const minutes = estimateReadingMinutes(entry.body);
+const canonicalPath = postCanonicalPath(entry);
+const canonicalUrl = new URL(canonicalPath, SITE.url).toString();
+const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
+
+const related = (await getAllPosts())
+  .filter((p) => postSlug(p) !== postSlug(entry))
+  .slice(0, 3)
+  .map(toPostSummary);
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    headline: entry.data.title,
+    description: entry.data.description,
+    datePublished: entry.data.date.toISOString(),
+    dateModified: (entry.data.updated || entry.data.date).toISOString(),
+    inLanguage: entry.data.language,
+    author: { '@type': 'Person', name: entry.data.author, url: SITE.url },
+    publisher: { '@type': 'Person', name: SITE.person, url: SITE.url },
+    mainEntityOfPage: canonicalUrl,
+    image: entry.data.image ? new URL(entry.data.image, SITE.url).toString() : new URL(SITE.ogImage, SITE.url).toString(),
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: t.nav.home, item: new URL(lp(lang, '/'), SITE.url).toString() },
+      { '@type': 'ListItem', position: 2, name: t.nav.blog, item: new URL(lp(lang, '/blog/'), SITE.url).toString() },
+      { '@type': 'ListItem', position: 3, name: entry.data.title, item: canonicalUrl },
+    ],
+  },
+];
+---
+
+<Base
+  lang={lang}
+  title={`${entry.data.title} | ${SITE.domain}`}
+  description={entry.data.description}
+  canonical={canonicalUrl}
+  image={entry.data.image || SITE.ogImage}
+  type="article"
+  publishedTime={entry.data.date.toISOString()}
+  jsonLd={jsonLd}
+>
+  <article class="wrap article-shell">
+    <div class="article-main">
+      <div class="article-top">
+        <a href={lp(lang, '/blog/')} class="back-link" data-track="post:back">{t.sections.backToBlog}</a>
+        <div class="article-meta">
+          <span class="badge badge-accent">{entry.data.category}</span>
+          <span class="badge">{entry.data.language}</span>
+          <span>{formatDate(entry.data.date, lang)}</span>
+          <span>·</span>
+          <span>{minutes} {t.sections.minRead}</span>
+        </div>
+        <h1>{entry.data.title}</h1>
+        <p class="article-desc">{entry.data.description}</p>
+        {entry.data.language !== lang && (
+          <div class="lang-banner">{t.sections.nativeLangNote}</div>
+        )}
+      </div>
+
+      {entry.data.image && (
+        <figure class="cover-wrap">
+          <img src={entry.data.image} alt={entry.data.title} loading="eager" />
+        </figure>
+      )}
+
+      <div class="prose" id="articleProse">
+        <Content />
+      </div>
+
+      {entry.data.tags.length > 0 && (
+        <div class="tag-footer">
+          {entry.data.tags.map((tag) => <span class="badge">#{tag}</span>)}
+        </div>
+      )}
+
+      <!-- Post-end discussion CTA -->
+      <div class="post-chat-cta">
+        <div>
+          <strong>{lang === 'vi' ? 'Có câu hỏi hoặc góp ý về bài viết?' : 'Have a question or thought on this article?'}</strong>
+          <p>{lang === 'vi' ? 'Nhắn trực tiếp cho mình qua Live Chat, phản hồi nhanh qua Telegram.' : 'Send a message via Live Chat, relayed straight to my Telegram.'}</p>
+        </div>
+        <button
+          type="button"
+          class="btn-primary"
+          onclick="window.__openLiveChat && window.__openLiveChat()"
+          data-track={`post:chat:${postSlug(entry)}`}
+        >
+          💬 {t.hero.ctaChat}
+        </button>
+      </div>
+
+      <!-- Related Articles -->
+      <section class="related-sec">
+        <div class="sec-kicker" style="margin-bottom: 12px;">{t.sections.relatedPosts}</div>
+        <div class="related-grid">
+          {related.map((p) => (
+            <a class="rel-card" href={p.url} data-track={`post:related:${p.slug}`}>
+              <span class="badge">{p.language}</span>
+              <strong>{p.title}</strong>
+              <small>{formatDate(p.date, lang)} · {p.category}</small>
+            </a>
+          ))}
+        </div>
+      </section>
+    </div>
+
+    {toc.length > 0 && (
+      <aside class="toc-rail" aria-label={t.sections.toc}>
+        <div class="toc-box">
+          <div class="toc-title">{t.sections.toc}</div>
+          <ul>
+            {toc.map((h) => (
+              <li class={h.depth === 3 ? 'sub' : ''}>
+                <a href={`#${h.slug}`}>{h.text}</a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </aside>
+    )}
+  </article>
+</Base>
+
+<style>
+  .article-shell {
+    padding-top: 44px;
+    display: grid;
+    grid-template-columns: minmax(0, 760px) 240px;
+    gap: 44px;
+    align-items: start;
+    justify-content: space-between;
+  }
+  .back-link {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--accent);
+    margin-bottom: 18px;
+  }
+  .back-link:hover {
+    text-decoration: underline;
+  }
+  .article-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--ink-3);
+    margin-bottom: 14px;
+  }
+  .article-top h1 {
+    font-family: var(--display);
+    font-size: clamp(28px, 4.2vw, 40px);
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    margin-bottom: 14px;
+  }
+  .article-desc {
+    font-size: 17px;
+    color: var(--ink-2);
+    line-height: 1.65;
+    margin-bottom: 24px;
+  }
+  .lang-banner {
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 9px 14px;
+    border-radius: 8px;
+    background: var(--accent-glow);
+    border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+    color: var(--accent);
+    margin-bottom: 22px;
+  }
+  .cover-wrap {
+    margin-bottom: 28px;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+  }
+  .tag-footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 36px;
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+  }
+  .post-chat-cta {
+    margin-top: 28px;
+    padding: 20px 22px;
+    border-radius: 12px;
+    background: var(--bg-card);
+    border: 1px solid var(--line-strong);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .post-chat-cta p {
+    font-size: 13.5px;
+    color: var(--ink-2);
+    margin-top: 4px;
+  }
+
+  .related-sec {
+    margin-top: 40px;
+  }
+  .related-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+  }
+  .rel-card {
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: border-color 0.15s;
+  }
+  .rel-card:hover {
+    border-color: var(--accent);
+  }
+  .rel-card strong {
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .rel-card small {
+    margin-top: auto;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-3);
+  }
+
+  .toc-rail {
+    position: sticky;
+    top: 88px;
+  }
+  .toc-box {
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px;
+  }
+  .toc-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+    margin-bottom: 10px;
+  }
+  .toc-box ul {
+    list-style: none;
+    display: grid;
+    gap: 7px;
+    font-size: 12.8px;
+    color: var(--ink-2);
+  }
+  .toc-box li.sub {
+    padding-left: 12px;
+    font-size: 12.2px;
+    color: var(--ink-3);
+  }
+  .toc-box a:hover {
+    color: var(--accent);
+  }
+
+  @media (max-width: 1020px) {
+    .article-shell {
+      grid-template-columns: 1fr;
+    }
+    .toc-rail {
+      display: none;
+    }
+    .related-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+
+<script is:inline define:vars={{ copyLabel: t.sections.copyCode, copiedLabel: t.sections.copied }}>
+  (() => {
+    document.querySelectorAll('#articleProse pre').forEach((pre) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'code-copy-btn';
+      btn.textContent = copyLabel;
+      btn.setAttribute('data-track', 'post:copy-code');
+      btn.addEventListener('click', async () => {
+        const code = pre.querySelector('code')?.textContent || pre.textContent || '';
+        try {
+          await navigator.clipboard.writeText(code);
+          btn.textContent = copiedLabel;
+          setTimeout(() => (btn.textContent = copyLabel), 1500);
+        } catch {}
+      });
+      pre.appendChild(btn);
+    });
+  })();
+</script>

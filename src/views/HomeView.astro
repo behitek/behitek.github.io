@@ -1,0 +1,567 @@
+---
+import Base from '../layouts/Base.astro';
+import { formatDate, lp, UI, type Lang } from '../i18n';
+import { PORTFOLIO } from '../lib/portfolio';
+import { getAllPosts, toPostSummary } from '../lib/blog';
+import { withGlossary } from '../lib/glossary';
+import { SITE } from '../lib/site';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = UI[lang];
+const data = PORTFOLIO[lang];
+const nodesWithHtml = data.nodes.map((n) => ({
+  ...n,
+  summaryHtml: withGlossary(n.summary),
+  principlesHtml: n.principles.map((p) => withGlossary(p)),
+  stackHtml: withGlossary(n.stack),
+}));
+const posts = (await getAllPosts()).map(toPostSummary).slice(0, 6);
+
+const homeJsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: SITE.domain,
+    url: SITE.url,
+    inLanguage: lang,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Person',
+    name: SITE.person,
+    alternateName: ['Hiếu Nguyễn', 'behitek'],
+    url: SITE.url,
+    image: new URL(SITE.avatar, SITE.url).toString(),
+    jobTitle: 'AI Engineering Leader & Senior Applied AI Engineer',
+    worksFor: { '@type': 'Organization', name: 'VMO Holdings' },
+    alumniOf: [
+      { '@type': 'CollegeOrUniversity', name: 'Japan Advanced Institute of Science and Technology' },
+      { '@type': 'CollegeOrUniversity', name: 'Electric Power University' },
+    ],
+    sameAs: [SITE.links.github, SITE.links.linkedin, SITE.links.luyencode],
+  },
+];
+---
+
+<Base lang={lang} jsonLd={homeJsonLd}>
+  <div class="wrap">
+    <!-- Hero + Interactive Systems Blueprint -->
+    <section class="hero">
+      <div class="hero-grid">
+        <div>
+          <div class="status-chip">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            <span>{t.hero.chip}</span>
+          </div>
+          <h1 class="hero-title">
+            {t.hero.titleStart} <span>{t.hero.titleAccent}</span> {t.hero.titleEnd}
+          </h1>
+          <p class="hero-sub" set:html={withGlossary(t.hero.sub)} />
+
+          <div class="hero-author-row">
+            <img src={SITE.avatar} alt={SITE.person} width="46" height="46" class="hero-avatar" />
+            <div class="hero-author-meta">
+              <strong>{lang === 'vi' ? SITE.personVi : SITE.person}</strong>
+              <span>{lang === 'vi' ? SITE.locationVi : SITE.locationEn} · {SITE.email}</span>
+            </div>
+          </div>
+
+          <div class="hero-actions">
+            <button
+              type="button"
+              class="btn-primary"
+              onclick="window.__openLiveChat && window.__openLiveChat()"
+              data-track="hero:chat"
+            >
+              💬 {t.hero.ctaChat} →
+            </button>
+            <a class="btn-ghost" href={lp(lang, '/blog/')} data-track="hero:blog">{t.hero.ctaBlog}</a>
+            <a class="btn-ghost" href={lp(lang, '/about/')} data-track="hero:about">{t.hero.ctaExp}</a>
+          </div>
+        </div>
+
+        <aside class="blueprint-box" aria-label="Interactive AI Architecture Blueprint">
+          <div class="bp-head">
+            <span>{t.hero.bpHeader}</span>
+            <span>{t.hero.bpHint}</span>
+          </div>
+          <div class="bp-nodes" id="bpNodes">
+            {data.nodes.map((node, i) => (
+              <button
+                type="button"
+                class={`bp-node ${i === 0 ? 'active' : ''}`}
+                data-node-idx={String(i)}
+                data-track={`blueprint:${node.id}`}
+              >
+                <small>{node.code}</small>
+                <strong>{node.title}</strong>
+              </button>
+            ))}
+          </div>
+          <div class="bp-detail" id="bpDetail">
+            <p class="bp-summary" set:html={nodesWithHtml[0].summaryHtml} />
+            <ul class="bp-principles">
+              {nodesWithHtml[0].principlesHtml.map((p) => <li set:html={p} />)}
+            </ul>
+            <code class="bp-stack">stack: <span set:html={nodesWithHtml[0].stackHtml} /></code>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Proof Telemetry Strip -->
+      <div class="stats-strip">
+        {t.stats.map((s) => (
+          <div class="stat-cell">
+            <div class="stat-val" set:html={withGlossary(s.value)} />
+            <div class="stat-lbl" set:html={withGlossary(s.label)} />
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <!-- 01 // Career Telemetry -->
+    <section class="sec" id="career">
+      <div class="sec-head">
+        <div>
+          <div class="sec-kicker">{t.sections.careerKicker}</div>
+          <h2 class="sec-title">{t.sections.careerTitle}</h2>
+        </div>
+        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+          <span class="sec-meta">{t.sections.careerBadge}</span>
+          <a class="sec-link" href={lp(lang, '/about/')} data-track="home:career-more">{t.sections.careerMore}</a>
+        </div>
+      </div>
+
+      <div class="exp-grid">
+        {data.experience.map((item) => (
+          <article class="exp-card">
+            <div class="exp-meta">
+              <span>{item.period}</span>
+              <span>{item.location}</span>
+            </div>
+            <h3>{item.role}</h3>
+            <div class="exp-org">{item.org}</div>
+            <p set:html={withGlossary(item.summary)} />
+            <div class="exp-stat" set:html={withGlossary(item.badge)} />
+          </article>
+        ))}
+      </div>
+
+      <div class="nda-banner">
+        <div>
+          <strong>{t.sections.discussStrong}</strong> {t.sections.discussText}
+        </div>
+        <button
+          type="button"
+          class="tool-btn"
+          onclick="window.__openLiveChat && window.__openLiveChat()"
+          data-track="home:discuss-chat"
+        >
+          {t.sections.discussCta}
+        </button>
+      </div>
+    </section>
+
+    <!-- 02 // Recent Writing & Public Proof -->
+    <section class="sec" id="writing">
+      <div class="sec-head">
+        <div>
+          <div class="sec-kicker">{t.sections.blogKicker}</div>
+          <h2 class="sec-title">{t.sections.blogTitle}</h2>
+        </div>
+        <a class="sec-link" href={lp(lang, '/blog/')} data-track="home:blog-all">{t.sections.blogAll}</a>
+      </div>
+
+      <div class="split">
+        <div class="panel">
+          {posts.map((post) => (
+            <a class="post-row" href={post.url} data-track={`home:post:${post.slug}`}>
+              <div>
+                <div class="p-title">{post.title}</div>
+                <div class="p-meta">
+                  {formatDate(post.date, lang)} · {post.category} · {post.minutes} {t.sections.minRead}
+                </div>
+              </div>
+              <span class="badge">{post.language}</span>
+            </a>
+          ))}
+        </div>
+
+        <div class="panel proof-panel">
+          <div class="sec-meta" style="margin-bottom: 14px;">{t.sections.proofTitle}</div>
+          {data.proof.map((p) => (
+            <div class="proof-item">
+              <div class="proof-kicker" set:html={withGlossary(p.kicker)} />
+              {p.url ? (
+                <a href={p.url} target="_blank" rel="noopener noreferrer" class="proof-link" data-track={`proof:${p.title}`}>
+                  <strong><span set:html={withGlossary(p.title)} /> ↗</strong>
+                </a>
+              ) : (
+                <strong set:html={withGlossary(p.title)} />
+              )}
+              <p set:html={withGlossary(p.desc)} />
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  </div>
+</Base>
+
+<style>
+  .hero {
+    padding: 58px 0 36px;
+  }
+  .hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.22fr) minmax(0, 0.98fr);
+    gap: 36px;
+    align-items: start;
+  }
+  .hero-title {
+    font-family: var(--display);
+    font-size: clamp(34px, 4.9vw, 54px);
+    line-height: 1.07;
+    letter-spacing: -0.03em;
+    margin: 18px 0;
+  }
+  .hero-title span {
+    color: var(--accent);
+  }
+  .hero-sub {
+    color: var(--ink-2);
+    font-size: 16px;
+    max-width: 58ch;
+    margin-bottom: 22px;
+  }
+  .hero-author-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 14px 8px 8px;
+    border-radius: 999px;
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    margin-bottom: 24px;
+  }
+  .hero-avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: #f7f5f0;
+    border: 1px solid var(--line-strong);
+  }
+  .hero-author-meta {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.3;
+  }
+  .hero-author-meta strong {
+    font-size: 13.5px;
+  }
+  .hero-author-meta span {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--ink-3);
+  }
+  .hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  /* Blueprint Box */
+  .blueprint-box {
+    background: var(--bg-card);
+    border: 1px solid var(--line-strong);
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+  .bp-head {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--line);
+    background: var(--bg-card-2);
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-3);
+  }
+  .bp-nodes {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    padding: 15px;
+  }
+  .bp-node {
+    text-align: left;
+    padding: 12px 13px;
+    border-radius: 9px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .bp-node:hover {
+    border-color: var(--accent-2);
+  }
+  .bp-node.active {
+    border-color: var(--accent);
+    background: var(--accent-glow);
+  }
+  .bp-node small {
+    display: block;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--accent);
+    margin-bottom: 3px;
+  }
+  .bp-node strong {
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+  .bp-detail {
+    padding: 16px 18px 18px;
+    border-top: 1px solid var(--line);
+    background: color-mix(in srgb, var(--bg-card-2) 60%, transparent);
+    font-size: 13.5px;
+    color: var(--ink-2);
+  }
+  .bp-summary {
+    margin-bottom: 12px;
+  }
+  .bp-principles {
+    list-style: none;
+    display: grid;
+    gap: 6px;
+    margin-bottom: 12px;
+    font-size: 13px;
+  }
+  .bp-principles li::before {
+    content: '→ ';
+    font-family: var(--mono);
+    color: var(--accent);
+  }
+  .bp-stack {
+    display: block;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--accent-2);
+    padding-top: 10px;
+    border-top: 1px dashed var(--line);
+  }
+
+  /* Stats Strip */
+  .stats-strip {
+    margin-top: 38px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .stat-cell {
+    padding: 20px 22px;
+    border-right: 1px solid var(--line);
+  }
+  .stat-cell:last-child {
+    border-right: none;
+  }
+  .stat-val {
+    font-family: var(--display);
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.1;
+    margin-bottom: 4px;
+  }
+  .stat-lbl {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--ink-3);
+  }
+
+  /* Career Cards */
+  .exp-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+  .exp-card {
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    transition: border-color 0.15s, transform 0.15s;
+  }
+  .exp-card:hover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+  }
+  .exp-meta {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-3);
+  }
+  .exp-card h3 {
+    font-family: var(--display);
+    font-size: 18px;
+    line-height: 1.25;
+  }
+  .exp-org {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--accent);
+  }
+  .exp-card p {
+    font-size: 14px;
+    color: var(--ink-2);
+  }
+  .exp-stat {
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px dashed var(--line);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--accent-2);
+  }
+
+  .nda-banner {
+    margin-top: 16px;
+    padding: 15px 18px;
+    border-radius: 12px;
+    border: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent);
+    background: var(--bg-card);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    font-size: 13.8px;
+    color: var(--ink-2);
+  }
+  .nda-banner strong {
+    color: var(--ink);
+  }
+
+  /* Writing + Proof */
+  .split {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 18px;
+    align-items: start;
+  }
+  .post-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 15px 0;
+    border-top: 1px solid var(--line);
+  }
+  .post-row:first-child {
+    border-top: none;
+    padding-top: 0;
+  }
+  .post-row:last-child {
+    padding-bottom: 0;
+  }
+  .post-row:hover .p-title {
+    color: var(--accent);
+  }
+  .p-title {
+    font-weight: 600;
+    font-size: 15.5px;
+    line-height: 1.4;
+    transition: color 0.15s;
+  }
+  .p-meta {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--ink-3);
+    margin-top: 4px;
+  }
+
+  .proof-item {
+    padding: 15px;
+    border-radius: 10px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    margin-bottom: 12px;
+  }
+  .proof-item:last-child {
+    margin-bottom: 0;
+  }
+  .proof-kicker {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--accent);
+    letter-spacing: 0.06em;
+    margin-bottom: 4px;
+  }
+  .proof-item strong {
+    display: block;
+    font-size: 15px;
+    margin-bottom: 5px;
+  }
+  .proof-link:hover strong {
+    color: var(--accent-2);
+  }
+  .proof-item p {
+    font-size: 13.5px;
+    color: var(--ink-2);
+  }
+
+  @media (max-width: 920px) {
+    .hero-grid,
+    .exp-grid,
+    .split {
+      grid-template-columns: 1fr;
+    }
+    .stats-strip {
+      grid-template-columns: repeat(2, 1fr);
+    }
+    .stat-cell:nth-child(2) {
+      border-right: none;
+    }
+    .stat-cell:nth-child(1),
+    .stat-cell:nth-child(2) {
+      border-bottom: 1px solid var(--line);
+    }
+  }
+</style>
+
+<script is:inline define:vars={{ bpNodesData: nodesWithHtml }}>
+  (() => {
+    const container = document.getElementById('bpNodes');
+    const detail = document.getElementById('bpDetail');
+    if (!container || !detail) return;
+    container.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-node-idx]');
+      if (!btn) return;
+      const idx = Number(btn.getAttribute('data-node-idx') || 0);
+      const node = bpNodesData[idx];
+      if (!node) return;
+      container.querySelectorAll('.bp-node').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      detail.innerHTML =
+        '<p class="bp-summary">' +
+        node.summaryHtml +
+        '</p><ul class="bp-principles">' +
+        node.principlesHtml.map((p) => '<li>' + p + '</li>').join('') +
+        '</ul><code class="bp-stack">stack: ' +
+        node.stackHtml +
+        '</code>';
+    });
+  })();
+</script>

@@ -1,62 +1,67 @@
 # behitek.com
 
-Personal studio site of Hiếu Nguyễn: services, case studies with animated previews, blog, a "request a free proposal" form and live chat. The owner answers both from Telegram.
+Personal portfolio & technical blog for **Hieu Nguyen (`behitek`)**, AI Engineering Leader & Applied AI Engineer.
 
-- **Stack:** Astro 7 (static, MDX) + one Cloudflare Worker (`src/worker.ts`) serving `dist/` and the `/api/*` routes below. It runs on the Workers Free plan.
-- **Design:** LCOJ Pass palette (sea `#0b4f9c`, ngọc `#08739a`, sky `#17a9d1`, tint `#eef5fb`), Be Vietnam Pro for headings and body (drawn for Vietnamese diacritics), Bricolage Grotesque only for the wordmark, JetBrains Mono. Tokens are in `src/styles/global.css`.
-- **Content:**
-  - Blog posts are in `src/content/blog/*.md(x)` and case studies in `src/content/work/*.md`.
-  - Each case study names an animated HTML/CSS preview scene (`src/components/previews/`).
-  - Old URLs (`/services`, `/contact`, and their `/en/` versions) redirect via `public/_redirects`.
-- **Languages:** Vietnamese (default, at `/`) and English (under `/en`). Case studies are translated (`src/content/work-en/`); blog posts keep their own language. See `docs/i18n.md`.
-- **Positioning and plans:** `docs/services-brief.md`, `docs/homepage-plan.md`.
+Built with **Astro** (static output + MDX + self-hosted fonts + Shiki) and a single **Cloudflare Worker** (`src/worker.ts`) running 100% on the **Cloudflare Free Plan**:
 
-## Features
+- **Design:** Systems Blueprint (Dark Precision default + Crisp Technical Light mode, `⌘K` Command Palette, interactive AI Architecture Pipeline).
+- **i18n:** English default (`/`) and Vietnamese (`/vi/`), with `hreflang`, localized 404s, and 301 SEO redirects for legacy URLs in `public/_redirects`.
+- **Blog:** Write posts in Markdown/MDX under `src/content/blog/` (supports `:::tip`, `:::warning`, `:::info` admonitions, auto TOC, code copy, RSS, and sitemap).
+- **Messenger / Zalo-style Live Chat:** Anonymous visitor sessions (with optional name & email/phone) protected by **Cloudflare Turnstile**, persisted via SQLite **Durable Object (`ChatRoom`)** with Hibernating WebSockets, bridged two-way to **Telegram** (supports both **Forum Topics**, 1 topic per visitor, and direct Reply mode).
+- **First-Party Visitor & Click Analytics:** Ultra-lightweight beacon (`POST /api/t`) stored in SQLite **Durable Object (`AnalyticsStore`)**, tracking daily/monthly views, unique visitors, clicks, scroll depth, referrers, countries, and per-visitor activity timelines at `/admin`.
 
-- **Proposal form (`/api/request`):**
-  - The visitor sends a website and one contact, and gets a free improvement proposal within 2 working days. There is one proposal per website, deduped by host.
-  - It is protected by Cloudflare Turnstile, a per-IP rate limit and a honeypot field.
-  - The request opens a live-chat thread, so it reaches the owner the same way as a chat message.
-- **Live chat (`/api/chat/ws`):**
-  - One `ChatRoom` Durable Object per conversation, using hibernating WebSockets and SQLite history.
-  - Every visitor message goes to the owner's Telegram. When the owner replies to that message (Telegram's Reply), the reply appears in the visitor's chat (`/api/tg/hook`).
-  - New conversations also send an email through the `send_email` binding. The `from` address is `chat@behitek.com` and the destination is a verified Email Routing address.
-- **Internal tools, not exposed publicly:** the 16-check website judge (`src/lib/audit.ts`) and the AI review (`src/lib/review.ts`, Claude). The owner uses them locally when writing proposals.
+---
 
-## Secrets
+## Writing a New Blog Post
 
-`wrangler` is not logged in on this machine, so set secrets with `cf`:
+Create a `.md` or `.mdx` file in `src/content/blog/`:
 
-```sh
-cd deploy
-npx cf workers secrets update <NAME> --worker behitek-v2 --type secret_text --text "<value>"
+```markdown
+---
+title: "Your Post Title"
+description: "Short SEO summary"
+date: 2026-12-12
+language: en # or vi
+category: AI/ML
+tags: [rag, agents]
+---
+
+Write Markdown here. Admonitions like `:::tip` work out of the box.
 ```
 
-| Name | Purpose |
-|---|---|
-| `TELEGRAM_BOT_TOKEN` | Bot that relays chat messages and form requests to the owner |
-| `TELEGRAM_CHAT_ID` | Owner's chat id; only replies from this chat are accepted |
-| `TG_SECRET` | Webhook secret; it also guards `/api/tg/setup` |
-| `NOTIFY_EMAIL` | Verified Email Routing destination for alerts |
-| `TURNSTILE_SECRET` | Turnstile secret for the proposal form (the site key is in `src/lib/site.ts`) |
-| `ANTHROPIC_API_KEY` | Optional; only used by the AI review |
+---
 
-**Telegram setup:**
-1. Create a bot with @BotFather and set `TELEGRAM_BOT_TOKEN`.
-2. Open `https://<host>/api/tg/setup?secret=<TG_SECRET>` once to register the webhook.
-3. Send `/id` to the bot. It replies with your chat id; set that as `TELEGRAM_CHAT_ID`.
+## Local Development
 
-## Commands (Node ≥ 22.23, see `.nvmrc`)
-
-```sh
-pnpm install
-pnpm dev            # Astro dev server (no /api routes)
-pnpm preview        # build + real Workers runtime on localhost (with /api routes and Durable Objects)
-pnpm deploy         # build + cf deploy (Worker `behitek-v2`)
+```bash
+npm install
+npm run dev          # Astro dev server (UI & blog only)
+npm run preview      # Full build + Cloudflare Workers runtime (Live Chat + Analytics + /admin)
 ```
 
-For local secrets, put them in `deploy/.dev.vars`. That file is gitignored.
+---
 
-The Cloudflare config lives in `deploy/` (`cloudflare.config.ts`, `wrangler.config.ts`) because `cf` cannot build Astro 6+ yet. Astro builds at the root, then `cf` bundles the Worker and uploads `../dist`.
+## Deploying to Cloudflare Free Plan
 
-To serve behitek.com from this Worker, add `domains: ['behitek.com']` to `deploy/cloudflare.config.ts` (after removing the domain from the old `blog` Worker) and deploy.
+Uses `cf` CLI (`deploy/cloudflare.config.ts`, Worker `behitek-v2`, domain `behitek.com`):
+
+1. Set Worker secrets:
+   ```bash
+   cd deploy
+   npx cf workers secrets update TURNSTILE_SECRET --worker behitek-v2 --type secret_text --text "<value>"
+   npx cf workers secrets update TELEGRAM_BOT_TOKEN --worker behitek-v2 --type secret_text --text "<value>"
+   npx cf workers secrets update TELEGRAM_CHAT_ID --worker behitek-v2 --type secret_text --text "<value>"
+   npx cf workers secrets update TG_SECRET --worker behitek-v2 --type secret_text --text "<value>"
+   npx cf workers secrets update ADMIN_SECRET --worker behitek-v2 --type secret_text --text "<value>"
+   # Optional: enable 1 Telegram Forum Topic per visitor (for supergroups with Topics enabled)
+   npx cf workers secrets update TELEGRAM_USE_TOPICS --worker behitek-v2 --type secret_text --text "1"
+   ```
+2. Deploy:
+   ```bash
+   npm run deploy
+   ```
+3. Register the Telegram webhook once by opening:
+   ```
+   https://behitek.com/api/tg/setup?secret=<YOUR_TG_SECRET>
+   ```
+4. Open `https://behitek.com/admin` and sign in with `ADMIN_SECRET` to inspect live visitor & click analytics!

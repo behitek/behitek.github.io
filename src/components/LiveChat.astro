@@ -1,0 +1,845 @@
+---
+import { UI, type Lang } from '../i18n';
+import { SITE } from '../lib/site';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = UI[lang].chat;
+---
+
+<button
+  type="button"
+  class="chat-launcher"
+  id="chatLauncher"
+  aria-label={t.launcher}
+  data-track="chat:launcher"
+>
+  <span class="launcher-av">
+    <img src={SITE.avatar} alt={SITE.person} width="38" height="38" loading="lazy" />
+    <span class="online-dot" aria-hidden="true"></span>
+  </span>
+  <span class="launcher-text">{t.launcher}</span>
+  <span class="unread-badge" id="chatUnread" style="display:none;">1</span>
+</button>
+
+<div class="chat-window" id="chatWindow" role="dialog" aria-label={t.title} aria-hidden="true">
+  <div class="cw-head">
+    <div class="cw-user">
+      <div class="cw-av">
+        <img src={SITE.avatar} alt={SITE.person} width="40" height="40" loading="lazy" />
+        <span class="online-dot" aria-hidden="true"></span>
+      </div>
+      <div>
+        <div class="cw-name">{t.title}</div>
+        <div class="cw-sub" id="chatStatusText">● {t.status}</div>
+      </div>
+    </div>
+    <div class="cw-actions">
+      <button type="button" class="cw-icon-btn" id="chatMinBtn" title="Minimize" aria-label="Minimize chat">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"></path></svg>
+      </button>
+      <button type="button" class="cw-icon-btn" id="chatCloseBtn" title="Close" aria-label="Close chat">×</button>
+    </div>
+  </div>
+
+  <!-- Optional Name & Contact Strip -->
+  <div class="cw-profile-bar" id="chatProfileBar">
+    <button type="button" class="cw-profile-toggle" id="chatProfileToggle" data-track="chat:toggle-profile">
+      <span id="chatProfileSummary">{t.profilePrompt}</span>
+      <span class="cw-profile-chev" id="chatProfileChev">+</span>
+    </button>
+    <form class="cw-profile-form" id="chatProfileForm" style="display:none;">
+      <input type="text" id="chatNameInput" maxlength="80" placeholder={t.namePlaceholder} autocomplete="name" />
+      <input type="text" id="chatContactInput" maxlength="120" placeholder={t.contactPlaceholder} autocomplete="email" />
+      <button type="submit" class="cw-profile-save" data-track="chat:save-profile">{t.saveProfile}</button>
+    </form>
+  </div>
+
+  <div class="cw-body" id="chatBody">
+    <div class="cw-day">{t.dayLabel}</div>
+    <div class="bubble-row me">
+      <img class="mini-av" src={SITE.avatar} alt={SITE.person} width="26" height="26" loading="lazy" />
+      <div>
+        <div class="bubble">{t.greeting}</div>
+      </div>
+    </div>
+    <div class="quick-replies" id="chatQuickReplies">
+      {t.quickReplies.map((qr) => (
+        <button type="button" class="qr-chip" data-qr={qr.text} data-track={`chat:qr:${qr.label}`}>
+          {qr.label}
+        </button>
+      ))}
+    </div>
+  </div>
+
+  <div class="ts-pill" id="chatTsPill" style="display:none;">
+    <div class="ts-pill-inner">
+      <span class="ts-label" id="chatTsLabel">🛡️ {t.turnstilePrompt}</span>
+      <div id="chatTurnstileMount"></div>
+      <button type="button" class="ts-fallback-btn" id="chatTsFallback" style="display:none;">
+        Verify ✓
+      </button>
+    </div>
+  </div>
+
+  <div class="cw-composer">
+    <form class="cw-form" id="chatForm">
+      <input
+        class="cw-input"
+        id="chatInput"
+        type="text"
+        maxlength="1000"
+        placeholder={t.placeholderReady}
+        autocomplete="off"
+      />
+      <button type="submit" class="cw-send" id="chatSendBtn" aria-label="Send message" data-track="chat:send">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M22 2 11 13"></path>
+          <path d="M22 2 15 22 11 13 2 9 22 2z"></path>
+        </svg>
+      </button>
+    </form>
+    <div class="cw-note">{t.footerNote}</div>
+  </div>
+</div>
+
+<style>
+  .chat-launcher {
+    position: fixed;
+    right: 22px;
+    bottom: 22px;
+    z-index: 80;
+    display: inline-flex;
+    align-items: center;
+    gap: 11px;
+    padding: 7px 16px 7px 7px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #0284c7 0%, #0d9488 100%);
+    color: #ffffff;
+    font-weight: 600;
+    font-size: 14px;
+    box-shadow: 0 14px 34px rgba(2, 132, 199, 0.32), 0 4px 12px rgba(0, 0, 0, 0.28);
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+  }
+  .chat-launcher:hover {
+    transform: translateY(-2px) scale(1.02);
+    box-shadow: 0 18px 40px rgba(13, 148, 136, 0.4);
+  }
+  .launcher-av {
+    position: relative;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: #f7f5f0;
+    border: 2px solid rgba(255, 255, 255, 0.88);
+    flex-shrink: 0;
+  }
+  .launcher-av img,
+  .cw-av img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 50%;
+  }
+  .online-dot {
+    position: absolute;
+    right: -1px;
+    bottom: -1px;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: #22c55e;
+    border: 2px solid #0284c7;
+  }
+  .unread-badge {
+    position: absolute;
+    top: -5px;
+    right: -4px;
+    min-width: 21px;
+    height: 21px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: #ef4444;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    display: grid;
+    place-items: center;
+    border: 2px solid var(--bg);
+  }
+
+  .chat-window {
+    position: fixed;
+    right: 22px;
+    bottom: 84px;
+    z-index: 85;
+    width: min(384px, calc(100vw - 24px));
+    height: min(565px, calc(100vh - 112px));
+    background: var(--bg-card);
+    border: 1px solid var(--line-strong);
+    border-radius: 20px;
+    box-shadow: 0 24px 68px rgba(0, 0, 0, 0.45);
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .chat-window.open {
+    display: flex;
+    animation: chatPop 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @keyframes chatPop {
+    from {
+      opacity: 0;
+      transform: translateY(14px) scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  .cw-head {
+    padding: 13px 15px;
+    background: linear-gradient(135deg, #0284c7 0%, #0d9488 100%);
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .cw-user {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+  }
+  .cw-av {
+    position: relative;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: #f7f5f0;
+    border: 2px solid rgba(255, 255, 255, 0.78);
+    flex-shrink: 0;
+  }
+  .cw-name {
+    font-weight: 700;
+    font-size: 15px;
+    line-height: 1.2;
+  }
+  .cw-sub {
+    font-size: 12px;
+    opacity: 0.92;
+  }
+  .cw-actions {
+    display: flex;
+    gap: 4px;
+  }
+  .cw-icon-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    font-size: 18px;
+    transition: background 0.15s;
+  }
+  .cw-icon-btn:hover {
+    background: rgba(255, 255, 255, 0.18);
+  }
+
+  .cw-profile-bar {
+    background: var(--bg-card-2);
+    border-bottom: 1px solid var(--line);
+    padding: 7px 12px;
+  }
+  .cw-profile-toggle {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--ink-2);
+    text-align: left;
+  }
+  .cw-profile-toggle:hover {
+    color: var(--accent);
+  }
+  .cw-profile-chev {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+  .cw-profile-form {
+    margin-top: 8px;
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: 6px;
+  }
+  .cw-profile-form input {
+    min-width: 0;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    padding: 6px 9px;
+    font: inherit;
+    font-size: 12px;
+    outline: none;
+  }
+  .cw-profile-form input:focus {
+    border-color: var(--accent);
+  }
+  .cw-profile-save {
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .cw-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: var(--bg);
+  }
+  .cw-day {
+    text-align: center;
+    font-size: 11px;
+    color: var(--ink-3);
+    margin: 2px 0 6px;
+  }
+  :global(.bubble-row) {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    max-width: 88%;
+  }
+  :global(.bubble-row.me) {
+    align-self: flex-start;
+  }
+  :global(.bubble-row.guest) {
+    align-self: flex-end;
+    flex-direction: row-reverse;
+  }
+  :global(.mini-av) {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: #f7f5f0;
+    border: 1px solid var(--line-strong);
+    flex-shrink: 0;
+  }
+  :global(.bubble) {
+    padding: 10px 14px;
+    font-size: 13.8px;
+    line-height: 1.5;
+    border-radius: 18px;
+    word-break: break-word;
+    white-space: pre-wrap;
+  }
+  :global(.bubble-row.me .bubble) {
+    background: var(--bg-card-2);
+    color: var(--ink);
+    border-bottom-left-radius: 5px;
+    border: 1px solid var(--line);
+  }
+  :global(.bubble-row.guest .bubble) {
+    background: linear-gradient(135deg, #0284c7 0%, #0d9488 100%);
+    color: #ffffff;
+    border-bottom-right-radius: 5px;
+  }
+  :global(.bubble-row.err .bubble) {
+    background: rgba(239, 68, 68, 0.14);
+    color: #fca5a5;
+    border: 1px solid rgba(239, 68, 68, 0.35);
+    font-size: 12.5px;
+  }
+  :global(.msg-meta) {
+    font-size: 10.5px;
+    color: var(--ink-3);
+    margin-top: 3px;
+    padding: 0 4px;
+  }
+  :global(.bubble-row.guest .msg-meta) {
+    text-align: right;
+  }
+
+  .quick-replies {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin: 4px 0 4px 34px;
+  }
+  .qr-chip {
+    font-size: 12.5px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    background: var(--bg-card);
+    color: var(--accent);
+    transition: all 0.15s;
+  }
+  .qr-chip:hover {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  .ts-pill {
+    margin: 0 12px 8px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--bg-card-2);
+    border: 1px solid var(--line-strong);
+    font-size: 12px;
+    color: var(--ink-2);
+  }
+  .ts-pill-inner {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: flex-start;
+  }
+  .ts-fallback-btn {
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  .cw-composer {
+    padding: 10px 12px 12px;
+    background: var(--bg-card);
+    border-top: 1px solid var(--line);
+  }
+  .cw-form {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .cw-input {
+    flex: 1;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    padding: 10px 15px;
+    font: inherit;
+    font-size: 13.8px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .cw-input:focus {
+    border-color: var(--accent);
+  }
+  .cw-send {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: linear-gradient(135deg, #0284c7 0%, #0d9488 100%);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    transition: transform 0.15s, opacity 0.15s;
+  }
+  .cw-send:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .cw-send:not(:disabled):hover {
+    transform: scale(1.06);
+  }
+  .cw-note {
+    margin-top: 6px;
+    text-align: center;
+    font-size: 10.5px;
+    color: var(--ink-3);
+  }
+
+  @media (max-width: 540px) {
+    .launcher-text {
+      display: none;
+    }
+    .chat-launcher {
+      padding: 6px;
+    }
+    .chat-window {
+      right: 0;
+      bottom: 0;
+      width: 100vw;
+      height: 100dvh;
+      border-radius: 0;
+      border: none;
+    }
+  }
+</style>
+
+<script
+  is:inline
+  define:vars={{
+    chatLang: lang,
+    siteKey: SITE.turnstileSiteKey,
+    avatarSrc: SITE.avatar,
+    i18nChat: t,
+  }}
+>
+  (() => {
+    const win = document.getElementById('chatWindow');
+    const body = document.getElementById('chatBody');
+    const input = document.getElementById('chatInput');
+    const sendBtn = document.getElementById('chatSendBtn');
+    const form = document.getElementById('chatForm');
+    const unread = document.getElementById('chatUnread');
+    const statusText = document.getElementById('chatStatusText');
+    const tsPill = document.getElementById('chatTsPill');
+    const tsMount = document.getElementById('chatTurnstileMount');
+    const tsLabel = document.getElementById('chatTsLabel');
+    const tsFallback = document.getElementById('chatTsFallback');
+    const quickReplies = document.getElementById('chatQuickReplies');
+    const profileToggle = document.getElementById('chatProfileToggle');
+    const profileSummary = document.getElementById('chatProfileSummary');
+    const profileChev = document.getElementById('chatProfileChev');
+    const profileForm = document.getElementById('chatProfileForm');
+    const nameInput = document.getElementById('chatNameInput');
+    const contactInput = document.getElementById('chatContactInput');
+    if (!win || !body || !input || !form) return;
+
+    let profile = { name: '', contact: '' };
+    try {
+      const saved = JSON.parse(localStorage.getItem('bh_chat_profile') || '{}');
+      profile = {
+        name: String(saved.name || '').slice(0, 80),
+        contact: String(saved.contact || '').slice(0, 120),
+      };
+    } catch {}
+
+    const syncProfileUI = () => {
+      if (nameInput) nameInput.value = profile.name;
+      if (contactInput) contactInput.value = profile.contact;
+      if (profileSummary) {
+        if (profile.name || profile.contact) {
+          const parts = [profile.name, profile.contact].filter(Boolean).join(' · ');
+          profileSummary.textContent = `${i18nChat.profileSavedPrefix} ${parts}`;
+        } else {
+          profileSummary.textContent = i18nChat.profilePrompt;
+        }
+      }
+    };
+    syncProfileUI();
+
+    profileToggle?.addEventListener('click', () => {
+      if (!profileForm) return;
+      const open = profileForm.style.display === 'none';
+      profileForm.style.display = open ? 'grid' : 'none';
+      if (profileChev) profileChev.textContent = open ? '−' : '+';
+      if (open) nameInput?.focus();
+    });
+
+    const pushProfileToSocket = () => {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      if (!profile.name && !profile.contact) return;
+      ws.send(JSON.stringify({ type: 'profile', name: profile.name, contact: profile.contact }));
+    };
+
+    profileForm?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      profile = {
+        name: (nameInput?.value || '').trim().slice(0, 80),
+        contact: (contactInput?.value || '').trim().slice(0, 120),
+      };
+      try {
+        localStorage.setItem('bh_chat_profile', JSON.stringify(profile));
+      } catch {}
+      syncProfileUI();
+      profileForm.style.display = 'none';
+      if (profileChev) profileChev.textContent = '+';
+      pushProfileToSocket();
+    });
+
+    const randCid = () => {
+      const b = new Uint8Array(16);
+      crypto.getRandomValues(b);
+      return Array.from(b, (x) => (x % 36).toString(36)).join('');
+    };
+
+    let cid = '';
+    try {
+      cid = localStorage.getItem('bh_cid') || '';
+      if (!/^[A-Za-z0-9_-]{16,40}$/.test(cid)) {
+        cid = 'c' + randCid();
+        localStorage.setItem('bh_cid', cid);
+      }
+    } catch {
+      cid = 'c' + randCid();
+    }
+
+    let sig = '';
+    try {
+      sig = sessionStorage.getItem('bh_chat_sig') || '';
+    } catch {}
+
+    let ws = null;
+    let connected = false;
+    let verified = Boolean(sig);
+    let pendingMessage = '';
+    let seenIds = new Set();
+    let unreadCount = 0;
+    let tsLoaded = false;
+
+    const fmtTime = (ts) =>
+      new Date(ts || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+    const scrollBottom = () => {
+      body.scrollTop = body.scrollHeight;
+    };
+
+    const appendBubble = (who, text, ts, id) => {
+      if (id && seenIds.has(id)) return;
+      if (id) seenIds.add(id);
+      if (quickReplies) quickReplies.remove();
+
+      const row = document.createElement('div');
+      row.className = `bubble-row ${who === 'v' ? 'guest' : who === 'err' ? 'me err' : 'me'}`;
+      if (who !== 'v') {
+        const img = document.createElement('img');
+        img.className = 'mini-av';
+        img.src = avatarSrc;
+        img.alt = 'Hieu';
+        img.width = 26;
+        img.height = 26;
+        row.appendChild(img);
+      }
+      const wrap = document.createElement('div');
+      const bub = document.createElement('div');
+      bub.className = 'bubble';
+      bub.textContent = text;
+      wrap.appendChild(bub);
+
+      if (who !== 'err') {
+        const meta = document.createElement('div');
+        meta.className = 'msg-meta';
+        meta.textContent = who === 'v' ? `${fmtTime(ts)} · ${i18nChat.delivered}` : fmtTime(ts);
+        wrap.appendChild(meta);
+      }
+      row.appendChild(wrap);
+      body.appendChild(row);
+      scrollBottom();
+    };
+
+    const connectWs = () => {
+      if (!sig || (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING))) return;
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const vid = window.__behitekVid || '';
+      const url = `${proto}//${location.host}/api/chat/ws?cid=${encodeURIComponent(cid)}&sig=${encodeURIComponent(sig)}&lang=${encodeURIComponent(chatLang)}&vid=${encodeURIComponent(vid)}`;
+      ws = new WebSocket(url);
+
+      ws.addEventListener('open', () => {
+        connected = true;
+        if (statusText) statusText.textContent = `● ${i18nChat.status}`;
+        pushProfileToSocket();
+        if (pendingMessage) {
+          const msg = pendingMessage;
+          pendingMessage = '';
+          transmit(msg);
+        }
+      });
+
+      ws.addEventListener('message', (ev) => {
+        let data;
+        try {
+          data = JSON.parse(ev.data);
+        } catch {
+          return;
+        }
+        if (data.type === 'hist' && Array.isArray(data.items)) {
+          for (const item of data.items) {
+            appendBubble(item.who, item.body, item.ts, item.id);
+          }
+        } else if (data.type === 'msg') {
+          appendBubble(data.who, data.body, data.ts, data.id);
+          if (data.who === 'a' && !win.classList.contains('open')) {
+            unreadCount++;
+            if (unread) {
+              unread.textContent = String(unreadCount);
+              unread.style.display = 'grid';
+            }
+          }
+        } else if (data.type === 'err' && data.text) {
+          appendBubble('err', data.text, Date.now());
+        }
+      });
+
+      ws.addEventListener('close', () => {
+        connected = false;
+        if (verified && win.classList.contains('open')) {
+          if (statusText) statusText.textContent = `○ ${i18nChat.reconnecting}`;
+          setTimeout(connectWs, 2500);
+        }
+      });
+    };
+
+    const completeVerify = async (token) => {
+      try {
+        const res = await fetch('/api/chat/verify', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ cid, token, vid: window.__behitekVid || '' }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok || !data.sig) {
+          if (tsLabel) tsLabel.textContent = i18nChat.turnstileErr;
+          return;
+        }
+        sig = data.sig;
+        verified = true;
+        try {
+          sessionStorage.setItem('bh_chat_sig', sig);
+        } catch {}
+        if (tsLabel) tsLabel.textContent = `✓ ${i18nChat.turnstileReady}`;
+        setTimeout(() => {
+          if (tsPill) tsPill.style.display = 'none';
+        }, 700);
+        window.__behitekTrack && window.__behitekTrack('chat_verified', 'turnstile');
+        connectWs();
+      } catch {
+        if (tsLabel) tsLabel.textContent = i18nChat.turnstileErr;
+      }
+    };
+
+    const showTurnstile = () => {
+      if (verified) {
+        connectWs();
+        return;
+      }
+      if (tsPill) tsPill.style.display = 'block';
+
+      const isLocalHost =
+        location.hostname === 'localhost' ||
+        location.hostname === '127.0.0.1' ||
+        location.hostname.endsWith('.ts.net') ||
+        /^100\.\d+\.\d+\.\d+$/.test(location.hostname);
+
+      if (isLocalHost) {
+        // Local/Tailscale preview: server auto-accepts when TURNSTILE_SECRET is unset
+        if (tsFallback) {
+          tsFallback.style.display = 'inline-block';
+          tsFallback.onclick = () => completeVerify('local-dev-token');
+        }
+        return;
+      }
+
+      if (tsLoaded) return;
+      tsLoaded = true;
+      const s = document.createElement('script');
+      s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      s.async = true;
+      s.onload = () => {
+        if (window.turnstile && tsMount) {
+          window.turnstile.render(tsMount, {
+            sitekey: siteKey,
+            theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark',
+            callback: (tok) => completeVerify(tok),
+          });
+        }
+      };
+      s.onerror = () => {
+        if (tsFallback) {
+          tsFallback.style.display = 'inline-block';
+          tsFallback.onclick = () => completeVerify('');
+        }
+      };
+      document.head.appendChild(s);
+    };
+
+    const transmit = (text) => {
+      if (!verified) {
+        pendingMessage = text;
+        showTurnstile();
+        return;
+      }
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        pendingMessage = text;
+        connectWs();
+        return;
+      }
+      ws.send(
+        JSON.stringify({
+          type: 'msg',
+          text,
+          page: location.pathname,
+          name: profile.name,
+          contact: profile.contact,
+        }),
+      );
+      window.__behitekTrack && window.__behitekTrack('chat_send', location.pathname);
+    };
+
+    const openChat = () => {
+      win.classList.add('open');
+      win.setAttribute('aria-hidden', 'false');
+      unreadCount = 0;
+      if (unread) unread.style.display = 'none';
+      if (verified) connectWs();
+      else showTurnstile();
+      input.focus();
+      window.__behitekTrack && window.__behitekTrack('chat_open', location.pathname);
+    };
+
+    const closeChat = () => {
+      win.classList.remove('open');
+      win.setAttribute('aria-hidden', 'true');
+    };
+
+    window.__openLiveChat = openChat;
+    document.getElementById('chatLauncher')?.addEventListener('click', () => {
+      win.classList.contains('open') ? closeChat() : openChat();
+    });
+    document.getElementById('chatMinBtn')?.addEventListener('click', closeChat);
+    document.getElementById('chatCloseBtn')?.addEventListener('click', closeChat);
+
+    quickReplies?.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-qr]');
+      if (!btn) return;
+      const text = btn.getAttribute('data-qr') || '';
+      if (!text) return;
+      if (verified) {
+        transmit(text);
+      } else {
+        input.value = text;
+        showTurnstile();
+        input.focus();
+      }
+    });
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      transmit(text);
+    });
+
+    if (location.hash === '#live-chat') {
+      setTimeout(openChat, 250);
+    }
+    if (verified) {
+      // Silently resume existing session in background so replies show unread badge
+      setTimeout(connectWs, 1200);
+    }
+  })();
+</script>

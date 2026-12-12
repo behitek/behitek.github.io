@@ -5,9 +5,15 @@ dist/
 .wrangler/
 .dev.vars*
 .env*
-
-# Local only
 .private/
+.DS_Store
+*.log
+
+# Personal source documents kept local only
+*.pdf
+*.rtf
+*.xlsx
+profile1.txt
 /abc.png
 docs/products/
 docs/services-brief.md

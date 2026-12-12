@@ -7,24 +7,23 @@ import { h } from 'hastscript';
 import { existsSync, readdirSync, readFileSync, renameSync, rmdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-// Blog posts are not translated; each renders at /blog/x and /en/blog/x, canonical on the one matching its
-// `language` (default 'en', as in src/content.config.ts). Only the canonical copy goes in the sitemap.
-const nonCanonicalPosts = new Set(
-  readdirSync('./src/content/blog')
-    .filter((f) => /\.mdx?$/.test(f))
-    .map((f) => {
-      const src = readFileSync(`./src/content/blog/${f}`, 'utf8');
-      const fm = src.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? '';
-      const slug = fm.match(/^slug:\s*["']?([^"'\n]+)/m)?.[1] ?? f.replace(/\.mdx?$/, '');
-      const lang = fm.match(/^language:\s*["']?(vi|en)/m)?.[1] ?? 'en';
-      return lang === 'vi' ? `/en/blog/${slug}/` : `/blog/${slug}/`;
-    }),
-);
+// Each blog post has a native language (`en` default, or `vi`).
+// Canonical EN posts live at /blog/<slug>/; canonical VI posts live at /vi/blog/<slug>/.
+// Both paths render so users switching locale don't hit 404, but only the canonical URL enters sitemap.xml.
+const nonCanonicalPosts = new Set();
+if (existsSync('./src/content/blog')) {
+  for (const f of readdirSync('./src/content/blog')) {
+    if (!/\.mdx?$/.test(f)) continue;
+    const src = readFileSync(`./src/content/blog/${f}`, 'utf8');
+    const fm = src.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? '';
+    const slug = fm.match(/^slug:\s*["']?([^"'\n]+)/m)?.[1]?.trim() ?? f.replace(/\.mdx?$/, '');
+    const lang = fm.match(/^language:\s*["']?(vi|en)/m)?.[1] ?? 'en';
+    nonCanonicalPosts.add(lang === 'vi' ? `/blog/${slug}/` : `/vi/blog/${slug}/`);
+  }
+}
 
-// :::tip / :::warning / :::info admonitions, kept from the old site's posts.
+// Preserve :::tip / :::warning / :::info / :::note admonitions used in migrated posts.
 function remarkAdmonitions() {
-  // Only container directives (:::note … :::) are admonitions. Inline ":name" and "::name" are almost always
-  // ordinary text (times like 06:30, ratios like 80:20), so they are turned back into text.
   const toText = (node) => {
     const label = (node.children || []).map((c) => c.value ?? '').join('');
     const prefix = node.type === 'leafDirective' ? '::' : ':';
@@ -45,35 +44,47 @@ function remarkAdmonitions() {
   };
 }
 
-// Astro only emits the root 404 as 404.html; /en/404 comes out as en/404/index.html. Workers static assets serve the
-// nearest 404.html up the path, so move it to en/404.html for English not-found pages.
-const enNotFound = {
-  name: 'en-404',
+// Move /vi/404/index.html -> /vi/404.html so Cloudflare Workers static assets serves localized 404s.
+const viNotFound = {
+  name: 'vi-404',
   hooks: {
     'astro:build:done': ({ dir }) => {
       const out = fileURLToPath(dir);
-      const from = `${out}en/404/index.html`;
+      const from = `${out}vi/404/index.html`;
       if (!existsSync(from)) return;
-      renameSync(from, `${out}en/404.html`);
-      rmdirSync(`${out}en/404`);
+      renameSync(from, `${out}vi/404.html`);
+      try {
+        rmdirSync(`${out}vi/404`);
+      } catch {
+        // ignore if not empty
+      }
     },
   },
 };
 
 export default defineConfig({
   site: 'https://behitek.com',
-  trailingSlash: 'ignore',
+  trailingSlash: 'always',
   build: { format: 'directory' },
   integrations: [
     mdx(),
-    enNotFound,
+    viNotFound,
     sitemap({
-      filter: (p) => !p.includes('/404') && !nonCanonicalPosts.has(new URL(p).pathname),
-      i18n: { defaultLocale: 'vi', locales: { vi: 'vi', en: 'en' } },
+      filter: (p) => {
+        const pathname = new URL(p).pathname;
+        return !pathname.includes('/404') && !pathname.startsWith('/admin') && !nonCanonicalPosts.has(pathname);
+      },
+      i18n: { defaultLocale: 'en', locales: { en: 'en', vi: 'vi' } },
     }),
   ],
   markdown: {
     remarkPlugins: [remarkDirective, remarkAdmonitions],
-    shikiConfig: { theme: 'github-dark-default', wrap: false },
+    shikiConfig: {
+      themes: {
+        dark: 'github-dark-default',
+        light: 'github-light-default',
+      },
+      wrap: false,
+    },
   },
 });

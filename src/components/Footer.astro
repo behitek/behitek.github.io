@@ -1,69 +1,28 @@
 ---
-// SiteFooter (v06): tint with a 1px line; the only solid block on a page stays the brand band.
-import Logo from './Logo.astro';
-import { SITE, SITE_TEXT } from '../lib/site';
-import { getLang, lp } from '../i18n';
-const lang = getLang(Astro.url);
-const year = new Date().getFullYear();
-const t = {
-  vi: {
-    about: 'Kỹ sư AI & fullstack ở Hà Nội. Nhận dự án cho doanh nghiệp, trường học và startup Việt Nam.',
-    navLabel: 'Liên kết cuối trang',
-    work: 'Làm việc',
-    proposal: 'Nhận đề xuất miễn phí',
-    services: 'Dịch vụ',
-    projects: 'Dự án đã làm',
-    read: 'Đọc',
-    blog: 'Blog kỹ thuật',
-    aboutMe: 'Về tôi',
-    elsewhere: 'Ở nơi khác',
-    since: 'Viết blog ở đây từ 2022.',
-    runsOn: 'Chạy trên Cloudflare Workers.',
-  },
-  en: {
-    about: 'AI & fullstack engineer in Hanoi. I take on projects for businesses, schools and startups in Vietnam.',
-    navLabel: 'Footer links',
-    work: 'Work with me',
-    proposal: 'Get a free proposal',
-    services: 'Services',
-    projects: 'Past projects',
-    read: 'Read',
-    blog: 'Engineering blog',
-    aboutMe: 'About me',
-    elsewhere: 'Elsewhere',
-    since: 'Blogging here since 2022.',
-    runsOn: 'Runs on Cloudflare Workers.',
-  },
-}[lang];
+import { UI, type Lang } from '../i18n';
+import { SITE } from '../lib/site';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = UI[lang];
 ---
 
-<footer class="ftr">
-  <div class="wrap">
-    <div class="ftr__in">
-      <div class="ftr__brand"><Logo invert /><p>{t.about}</p></div>
-      <nav class="ftr__cols" aria-label={t.navLabel}>
-        <div>
-          <h2>{t.work}</h2>
-          <a href={lp('/#proposal', lang)}>{t.proposal}</a>
-          <a href={lp('/#services', lang)}>{t.services}</a>
-          <a href={lp('/projects', lang)}>{t.projects}</a>
-          <a href={`mailto:${SITE.email}`}>{SITE.email}</a>
-          <a href={`tel:${SITE.phone}`} title={SITE_TEXT[lang].phoneNote}>{SITE.phoneDisplay}</a>
-        </div>
-        <div>
-          <h2>{t.read}</h2>
-          <a href={lp('/blog', lang)}>{t.blog}</a>
-          <a href={lp('/about', lang)}>{t.aboutMe}</a>
-          <a href="/rss.xml">RSS</a>
-        </div>
-        <div>
-          <h2>{t.elsewhere}</h2>
-          <a href={SITE.links.github} rel="me">GitHub</a>
-          <a href={SITE.links.linkedin} rel="me">LinkedIn</a>
-          <a href={SITE.links.x} rel="me">X</a>
-        </div>
-      </nav>
+<footer class="site-footer">
+  <div class="wrap foot-grid">
+    <div>
+      <div style="font-family: var(--mono); color: var(--ink-2); margin-bottom: 4px;">
+        © {new Date().getFullYear()} {t.footer.rights}
+      </div>
+      <div>{t.footer.built}</div>
     </div>
-    <p class="ftr__bar"><span>© {year} {SITE.person} · {t.since}</span><span>{t.runsOn}</span></p>
+    <div class="foot-links">
+      <a href={`mailto:${SITE.email}`} data-track="footer:email">{SITE.email}</a>
+      <a href={SITE.links.github} target="_blank" rel="noopener noreferrer" data-track="footer:github">GitHub</a>
+      <a href={SITE.links.linkedin} target="_blank" rel="noopener noreferrer" data-track="footer:linkedin">LinkedIn</a>
+      <a href={SITE.links.luyencode} target="_blank" rel="noopener noreferrer" data-track="footer:luyencode">Luyện Code</a>
+      <a href="/rss.xml" data-track="footer:rss">RSS</a>
+    </div>
   </div>
 </footer>

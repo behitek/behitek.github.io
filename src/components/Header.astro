@@ -1,76 +1,116 @@
 ---
-// SiteHeader (v06): white, 1px line; on phones the nav becomes a fixed tab bar with the chat button.
-import Logo from './Logo.astro';
-import Icon, { type IconName } from './Icon.astro';
-import { NAV } from '../lib/site';
-import { UI, altPath, getLang, lp } from '../i18n';
-const lang = getLang(Astro.url);
+import { lp, switchLangPath, UI, type Lang } from '../i18n';
+import { SITE } from '../lib/site';
+
+interface Props {
+  lang: Lang;
+  currentPath: string;
+}
+
+const { lang, currentPath } = Astro.props;
 const t = UI[lang];
-const path = Astro.url.pathname.replace(/\/$/, '') || '/';
-const isActive = (href: string) => !href.includes('#') && (path === href || path.startsWith(href + '/'));
-const other = lang === 'vi' ? 'en' : 'vi';
-const ICONS: IconName[] = ['layers', 'folder', 'pen', 'user'];
+const otherLang: Lang = lang === 'en' ? 'vi' : 'en';
+const switchHref = switchLangPath(currentPath, otherLang);
+
+const isHome = currentPath === '/' || currentPath === '/vi' || currentPath === '/vi/';
+const isAbout = currentPath.includes('/about');
+const isBlog = currentPath.includes('/blog');
 ---
 
-<header class="hdr">
-  <div class="wrap hdr__in">
-    <a href={lp('/', lang)} aria-label={t.homeLabel}><Logo /></a>
-    <nav class="hdr__nav" aria-label={t.navLabel}>
-      {
-        NAV[lang].map((n, i) => {
-          const href = lp(n.href, lang);
-          return (
-            <a href={href} aria-current={isActive(href) ? 'page' : undefined}>
-              <Icon name={ICONS[i]} sm />
-              {n.label}
-            </a>
-          );
-        })
-      }
-      <button type="button" class="hdr__chat" data-chat-open>
-        <Icon name="chat" sm />{t.chat}<b class="hdr__badge" hidden data-chat-badge></b>
+<header class="site-header">
+  <div class="wrap nav-row">
+    <a class="brand" href={lp(lang, '/')} data-track="nav:brand">
+      <svg class="brand-svg" width="28" height="28" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <rect x="2" y="2" width="60" height="60" rx="15" fill="#0b111c" stroke="var(--accent)" stroke-width="4" />
+        <path d="M16 21L30 32L16 43" stroke="var(--accent)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M34 43H48" stroke="var(--accent-2)" stroke-width="5.5" stroke-linecap="round" />
+      </svg>
+      <span>{SITE.domain}</span>
+    </a>
+
+    <nav class="nav-links" aria-label="Primary">
+      <a href={lp(lang, '/')} class={isHome ? 'active' : ''} data-track="nav:home">{t.nav.home}</a>
+      <a href={lp(lang, '/about/')} class={isAbout ? 'active' : ''} data-track="nav:about">{t.nav.about}</a>
+      <a href={lp(lang, '/blog/')} class={isBlog ? 'active' : ''} data-track="nav:blog">{t.nav.blog}</a>
+      <button type="button" onclick="window.__openLiveChat && window.__openLiveChat()" data-track="nav:chat">
+        {t.nav.chat}
       </button>
     </nav>
-    <a class="lang" href={altPath(Astro.url.pathname, other)} hreflang={other} lang={other} title={t.switchLabel} aria-label={t.switchLabel} data-lang-switch>
-      {other.toUpperCase()}
-    </a>
-    <a class="btn btn--primary btn--sm hdr__cta" href={lp('/#proposal', lang)}>
-      <span class="l">{t.cta}</span><span class="s">{t.ctaShort}</span>
-    </a>
+
+    <div class="nav-right">
+      <button
+        type="button"
+        class="tool-btn"
+        id="openCmdBtn"
+        aria-label="Open command palette"
+        data-track="tool:cmdk"
+      >
+        <span class="cmd-label">{t.nav.jumpPlaceholder}</span>
+        <span class="kbd">⌘K</span>
+      </button>
+
+      <a
+        href={switchHref}
+        class="tool-btn"
+        title={otherLang === 'vi' ? 'Chuyển sang Tiếng Việt' : 'Switch to English'}
+        data-track={`tool:lang-${otherLang}`}
+      >
+        {otherLang.toUpperCase()}
+      </a>
+
+      <button
+        type="button"
+        class="tool-btn"
+        id="themeToggleBtn"
+        aria-label="Toggle color theme"
+        data-track="tool:theme"
+      >
+        ◐
+      </button>
+
+      <button
+        type="button"
+        class="tool-btn mobile-menu-btn"
+        id="mobileMenuBtn"
+        aria-label="Toggle menu"
+        aria-expanded="false"
+      >
+        ☰
+      </button>
+    </div>
   </div>
+
+  <nav class="mobile-nav" id="mobileNav" aria-label="Mobile">
+    <a href={lp(lang, '/')} data-track="mnav:home">{t.nav.home}</a>
+    <a href={lp(lang, '/about/')} data-track="mnav:about">{t.nav.about}</a>
+    <a href={lp(lang, '/blog/')} data-track="mnav:blog">{t.nav.blog}</a>
+    <button
+      type="button"
+      style="text-align:left;padding:8px 0;font-size:15px;color:var(--accent);"
+      onclick="window.__openLiveChat && window.__openLiveChat(); document.getElementById('mobileNav')?.classList.remove('open');"
+      data-track="mnav:chat"
+    >
+      💬 {t.nav.chat}
+    </button>
+  </nav>
 </header>
 
-<style>
-  .hdr__badge {
-    position: absolute;
-    top: 2px;
-    right: 18%;
-    min-width: 18px;
-    height: 18px;
-    padding: 0 5px;
-    border-radius: var(--radius-full);
-    background: var(--danger);
-    color: #fff;
-    font: 700 11px/18px var(--font-sans);
-    text-align: center;
-  }
-  .hdr__badge[hidden] {
-    display: none;
-  }
-  @media (max-width: 860px) {
-    .hdr__chat {
-      background: var(--brand) !important;
-      color: var(--on-brand) !important;
-      border-radius: var(--radius-full) !important;
-    }
-  }
-</style>
+<script is:inline>
+  (() => {
+    const themeBtn = document.getElementById('themeToggleBtn');
+    themeBtn?.addEventListener('click', () => {
+      const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+      document.documentElement.dataset.theme = next;
+      try {
+        localStorage.setItem('bh_theme', next);
+      } catch {}
+    });
 
-<script>
-  // Keep the in-page position (#section) when switching language.
-  document.querySelectorAll<HTMLAnchorElement>('[data-lang-switch]').forEach((a) =>
-    a.addEventListener('click', () => {
-      if (location.hash) a.hash = location.hash;
-    }),
-  );
+    const mBtn = document.getElementById('mobileMenuBtn');
+    const mNav = document.getElementById('mobileNav');
+    mBtn?.addEventListener('click', () => {
+      const open = mNav?.classList.toggle('open');
+      mBtn.setAttribute('aria-expanded', String(Boolean(open)));
+    });
+  })();
 </script>

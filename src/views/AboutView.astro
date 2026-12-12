@@ -1,0 +1,374 @@
+---
+import Base from '../layouts/Base.astro';
+import { UI, type Lang } from '../i18n';
+import { PORTFOLIO } from '../lib/portfolio';
+import { withGlossary } from '../lib/glossary';
+import { SITE } from '../lib/site';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = UI[lang];
+const data = PORTFOLIO[lang];
+
+const pageTitle = `${t.sections.aboutTitle} | ${SITE.domain}`;
+---
+
+<Base lang={lang} title={pageTitle} description={t.sections.aboutSubtitle}>
+  <div class="wrap">
+    <!-- Intro Header -->
+    <section class="about-hero">
+      <div class="about-hero-grid">
+        <div>
+          <div class="sec-kicker">01 // PROFILE_SPEC</div>
+          <h1 class="about-title">{t.sections.aboutTitle}</h1>
+          <p class="about-sub" set:html={withGlossary(t.sections.aboutSubtitle)} />
+          <div class="about-links">
+            <button
+              type="button"
+              class="btn-primary"
+              onclick="window.__openLiveChat && window.__openLiveChat()"
+              data-track="about:chat"
+            >
+              💬 {t.hero.ctaChat}
+            </button>
+            <a class="btn-ghost" href={`mailto:${SITE.email}`} data-track="about:email">{SITE.email}</a>
+            <a class="btn-ghost" href={SITE.links.github} target="_blank" rel="noopener noreferrer" data-track="about:github">GitHub ↗</a>
+            <a class="btn-ghost" href={SITE.links.linkedin} target="_blank" rel="noopener noreferrer" data-track="about:linkedin">LinkedIn ↗</a>
+          </div>
+        </div>
+        <div class="portrait-card">
+          <img src={SITE.avatar} alt={SITE.person} width="180" height="180" />
+          <div class="portrait-cap">
+            <span>{lang === 'vi' ? SITE.personVi : SITE.person}</span>
+            <span set:html={withGlossary('MSc · JAIST')} />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Experience Timeline -->
+    <section class="sec">
+      <div class="sec-head">
+        <div>
+          <div class="sec-kicker">{t.sections.careerKicker}</div>
+          <h2 class="sec-title">{t.sections.careerTitle}</h2>
+        </div>
+        <span class="sec-meta">{t.sections.careerBadge}</span>
+      </div>
+
+      <div class="timeline">
+        {data.experience.map((item) => (
+          <article class="tl-card">
+            <div class="tl-left">
+              <div class="tl-period">{item.period}</div>
+              <div class="tl-loc">{item.location}</div>
+            </div>
+            <div class="tl-right">
+              <div class="tl-top">
+                <div>
+                  <h3>{item.role}</h3>
+                  <div class="tl-org">{item.org}</div>
+                </div>
+                <span class="badge badge-accent" set:html={withGlossary(item.badge)} />
+              </div>
+              <p class="tl-summary" set:html={withGlossary(item.summary)} />
+              <ul class="tl-bullets">
+                {item.highlights.map((h) => <li set:html={withGlossary(h)} />)}
+              </ul>
+            </div>
+          </article>
+        ))}
+      </div>
+
+      <div class="nda-box">
+        <div>
+          <strong>{t.sections.discussStrong}</strong> {t.sections.discussText}
+        </div>
+        <button
+          type="button"
+          class="tool-btn"
+          onclick="window.__openLiveChat && window.__openLiveChat()"
+          data-track="about:discuss-chat"
+        >
+          {t.sections.discussCta}
+        </button>
+      </div>
+    </section>
+
+    <!-- Technical Capability Matrix -->
+    <section class="sec">
+      <div class="sec-head">
+        <div>
+          <div class="sec-kicker">02 // CAPABILITY_MATRIX</div>
+          <h2 class="sec-title">{t.sections.skillsTitle}</h2>
+        </div>
+      </div>
+      <div class="skills-grid">
+        {data.skills.map((grp) => (
+          <div class="panel">
+            <div class="sec-kicker" style="margin-bottom: 6px;">{grp.code}</div>
+            <h3 style="font-family:var(--display);font-size:18px;margin-bottom:14px;" set:html={withGlossary(grp.title)} />
+            <div class="skill-chips">
+              {grp.items.map((it) => <span class="skill-chip" set:html={withGlossary(it)} />)}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <!-- Education, Awards & Publications -->
+    <section class="sec">
+      <div class="sec-head">
+        <div>
+          <div class="sec-kicker">03 // CREDENTIALS</div>
+          <h2 class="sec-title">{t.sections.eduTitle}</h2>
+        </div>
+      </div>
+
+      <div class="cred-grid">
+        <div class="panel">
+          <div class="sec-meta" style="margin-bottom: 14px;">EDUCATION</div>
+          {data.education.map((ed) => (
+            <div class="cred-row">
+              <div class="cred-year">{ed.period}</div>
+              <div>
+                <strong set:html={withGlossary(ed.degree)} />
+                <div class="cred-org" set:html={withGlossary(ed.school)} />
+                <p class="cred-note" set:html={withGlossary(ed.note)} />
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div class="panel">
+          <div class="sec-meta" style="margin-bottom: 14px;">HONORS &amp; AWARDS</div>
+          {data.awards.map((aw) => (
+            <div class="cred-row">
+              <div class="cred-year">{aw.year}</div>
+              <div>
+                <strong set:html={withGlossary(aw.title)} />
+                <div class="cred-note" set:html={withGlossary(aw.issuer)} />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top: 18px;">
+        <div class="sec-meta" style="margin-bottom: 14px;">PUBLICATIONS &amp; REPORTS</div>
+        {data.publications.map((pub) => (
+          <div class="cred-row">
+            <div class="cred-year">{pub.year}</div>
+            <div>
+              {pub.url ? (
+                <a href={pub.url} target="_blank" rel="noopener noreferrer" class="pub-link" data-track={`pub:${pub.year}`}>
+                  <strong><span set:html={withGlossary(pub.title)} /> ↗</strong>
+                </a>
+              ) : (
+                <strong set:html={withGlossary(pub.title)} />
+              )}
+              <div class="cred-note" set:html={withGlossary(pub.venue)} />
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  </div>
+</Base>
+
+<style>
+  .about-hero {
+    padding: 52px 0 28px;
+  }
+  .about-hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 210px;
+    gap: 36px;
+    align-items: center;
+  }
+  .about-title {
+    font-family: var(--display);
+    font-size: clamp(30px, 4.4vw, 44px);
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+    margin: 10px 0 14px;
+  }
+  .about-sub {
+    color: var(--ink-2);
+    font-size: 16px;
+    max-width: 62ch;
+    margin-bottom: 22px;
+  }
+  .about-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .portrait-card {
+    background: var(--bg-card);
+    border: 1px solid var(--line-strong);
+    border-radius: 14px;
+    padding: 12px;
+  }
+  .portrait-card img {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+    border-radius: 10px;
+    background: #f7f5f0;
+  }
+  .portrait-cap {
+    margin-top: 10px;
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-3);
+  }
+
+  .timeline {
+    display: grid;
+    gap: 16px;
+  }
+  .tl-card {
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 24px;
+    display: grid;
+    grid-template-columns: 175px minmax(0, 1fr);
+    gap: 24px;
+  }
+  .tl-period {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--accent);
+    margin-bottom: 4px;
+  }
+  .tl-loc {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--ink-3);
+  }
+  .tl-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .tl-right h3 {
+    font-family: var(--display);
+    font-size: 20px;
+  }
+  .tl-org {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--accent-2);
+  }
+  .tl-summary {
+    color: var(--ink-2);
+    margin-bottom: 12px;
+  }
+  .tl-bullets {
+    list-style: none;
+    display: grid;
+    gap: 7px;
+    font-size: 14px;
+    color: var(--ink-2);
+  }
+  .tl-bullets li::before {
+    content: '→ ';
+    color: var(--accent);
+    font-family: var(--mono);
+  }
+
+  .nda-box {
+    margin-top: 16px;
+    padding: 16px 20px;
+    border-radius: 12px;
+    border: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent);
+    background: var(--bg-card);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    font-size: 14px;
+    color: var(--ink-2);
+  }
+  .nda-box strong {
+    color: var(--ink);
+  }
+
+  .skills-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+  }
+  .skill-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .skill-chip {
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 6px 11px;
+    border-radius: 7px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    color: var(--ink-2);
+  }
+
+  .cred-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 18px;
+  }
+  .cred-row {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 14px;
+    padding: 13px 0;
+    border-top: 1px solid var(--line);
+  }
+  .cred-row:first-of-type {
+    border-top: none;
+    padding-top: 0;
+  }
+  .cred-year {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--accent);
+  }
+  .cred-org {
+    color: var(--accent-2);
+    font-size: 13.5px;
+    margin-top: 2px;
+  }
+  .cred-note {
+    font-size: 13.5px;
+    color: var(--ink-2);
+    margin-top: 4px;
+  }
+  .pub-link:hover strong {
+    color: var(--accent);
+  }
+
+  @media (max-width: 860px) {
+    .about-hero-grid,
+    .tl-card,
+    .skills-grid,
+    .cred-grid {
+      grid-template-columns: 1fr;
+    }
+    .portrait-card {
+      max-width: 220px;
+    }
+  }
+</style>

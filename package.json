@@ -1,35 +1,35 @@
 {
-  "name": "behitek-site",
+  "name": "behitek-com",
   "type": "module",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "scripts": {
     "dev": "astro dev",
     "build:site": "astro build",
-    "build": "astro build && cd deploy && cf build",
-    "preview": "astro build && cd deploy && cf dev",
-    "deploy": "astro build && cd deploy && cf deploy"
+    "build": "astro build",
+    "preview": "astro build && wrangler dev --ip 0.0.0.0 --port 8788",
+    "preview:local": "astro build && wrangler dev --port 8788",
+    "deploy": "astro build && cd deploy && cf deploy",
+    "check": "astro check && tsc --noEmit"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.14.0",
-    "@astrojs/markdown-remark": "^7.3.10",
+    "@astrojs/markdown-remark": "^7.4.0",
     "@astrojs/mdx": "^8.1.6",
     "@astrojs/rss": "^4.0.19",
     "@astrojs/sitemap": "^3.7.6",
-    "@cloudflare/puppeteer": "^2.0.1",
-    "@fontsource-variable/bricolage-grotesque": "^5.3.0",
-    "@fontsource/be-vietnam-pro": "^5.3.0",
-    "@fontsource/jetbrains-mono": "^5.3.0",
+    "@fontsource/be-vietnam-pro": "^5.2.5",
+    "@fontsource/jetbrains-mono": "^5.2.5",
+    "@fontsource/space-grotesk": "^5.2.5",
     "astro": "^7.4.13",
-    "hastscript": "^9.0.3",
+    "hastscript": "^9.0.0",
     "remark-directive": "^4.0.0",
-    "sharp": "^0.35.6",
-    "unist-util-visit": "^5.2.0"
+    "sharp": "^0.35.0",
+    "unist-util-visit": "^5.0.0"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261129.1",
-    "cf": "1.0.0-rc.6",
-    "typescript": "^7.0.2",
-    "wrangler": "^4.169.0"
+    "@astrojs/check": "^0.9.4",
+    "@cloudflare/workers-types": "^4.20260401.0",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.50.0"
   }
 }

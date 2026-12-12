@@ -1,0 +1,135 @@
+---
+import type { Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+---
+
+<script is:inline define:vars={{ pageLang: lang }}>
+  (() => {
+    // Do not track admin dashboard itself
+    if (location.pathname.startsWith('/admin')) return;
+
+    const randId = (len = 18) => {
+      const bytes = new Uint8Array(len);
+      crypto.getRandomValues(bytes);
+      return Array.from(bytes, (b) => (b % 36).toString(36)).join('');
+    };
+
+    let vid = '';
+    let sid = '';
+    try {
+      vid = localStorage.getItem('bh_vid') || '';
+      if (!vid) {
+        vid = 'v_' + randId(16);
+        localStorage.setItem('bh_vid', vid);
+      }
+      sid = sessionStorage.getItem('bh_sid') || '';
+      if (!sid) {
+        sid = 's_' + randId(14);
+        sessionStorage.setItem('bh_sid', sid);
+      }
+    } catch {
+      vid = 'v_' + randId(16);
+      sid = 's_' + randId(14);
+    }
+
+    const send = (payload) => {
+      const body = JSON.stringify({
+        vid,
+        sid,
+        path: location.pathname,
+        lang: pageLang,
+        sw: window.innerWidth,
+        ...payload,
+      });
+      try {
+        if (navigator.sendBeacon) {
+          const blob = new Blob([body], { type: 'application/json' });
+          navigator.sendBeacon('/api/t', blob);
+          return;
+        }
+      } catch {
+        // fallback below
+      }
+      fetch('/api/t', { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true }).catch(() => {});
+    };
+
+    window.__behitekVid = vid;
+    window.__behitekTrack = (type, label = '', extra = {}) => {
+      send({ type, label: String(label).slice(0, 120), ...extra });
+    };
+
+    // 1. Pageview
+    const params = new URLSearchParams(location.search);
+    const utm = params.get('utm_source') || '';
+    send({
+      type: 'pageview',
+      ref: document.referrer || '',
+      label: document.title.slice(0, 120),
+      meta: utm ? { utm } : undefined,
+    });
+
+    // 2. Click activity tracking (every link, button, or [data-track])
+    document.addEventListener(
+      'click',
+      (e) => {
+        const el = e.target && e.target.closest ? e.target.closest('a, button, [data-track]') : null;
+        if (!el) return;
+        const explicit = el.getAttribute('data-track');
+        const text = (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 90);
+        const label = explicit || el.getAttribute('aria-label') || text || el.tagName.toLowerCase();
+        const href = el.tagName === 'A' ? el.getAttribute('href') || '' : '';
+        send({
+          type: 'click',
+          label: label.slice(0, 120),
+          href: href.slice(0, 240),
+        });
+      },
+      { passive: true },
+    );
+
+    // 3. Scroll depth milestones (25%, 50%, 75%, 100%)
+    const marks = new Set();
+    let ticking = false;
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(() => {
+          ticking = false;
+          const doc = document.documentElement;
+          const max = doc.scrollHeight - window.innerHeight;
+          if (max < 200) return;
+          const pct = Math.min(100, Math.round((window.scrollY / max) * 100));
+          for (const m of [25, 50, 75, 100]) {
+            if (pct >= m && !marks.has(m)) {
+              marks.add(m);
+              send({ type: 'scroll', label: `${m}%` });
+            }
+          }
+        });
+      },
+      { passive: true },
+    );
+
+    // 4. Time on page on leave
+    const startTs = Date.now();
+    let left = false;
+    const sendLeave = () => {
+      if (left) return;
+      left = true;
+      const secs = Math.min(3600, Math.round((Date.now() - startTs) / 1000));
+      if (secs >= 2) {
+        send({ type: 'leave', label: `${secs}s`, meta: { secs } });
+      }
+    };
+    window.addEventListener('pagehide', sendLeave);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') sendLeave();
+    });
+  })();
+</script>

@@ -1,87 +1,124 @@
 ---
+import '@fontsource/space-grotesk/500.css';
+import '@fontsource/space-grotesk/600.css';
+import '@fontsource/space-grotesk/700.css';
+import '@fontsource/be-vietnam-pro/400.css';
+import '@fontsource/be-vietnam-pro/500.css';
+import '@fontsource/be-vietnam-pro/600.css';
+import '@fontsource/be-vietnam-pro/700.css';
+import '@fontsource/jetbrains-mono/400.css';
+import '@fontsource/jetbrains-mono/500.css';
+import '@fontsource/jetbrains-mono/600.css';
 import '../styles/global.css';
+
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
-import ChatWidget from '../components/ChatWidget.astro';
-import { SITE, SITE_TEXT } from '../lib/site';
-import { LANGS, OG_LOCALE, UI, altPath, getLang, type Lang } from '../i18n';
+import CommandPalette from '../components/CommandPalette.astro';
+import LiveChat from '../components/LiveChat.astro';
+import GlossaryPopover from '../components/GlossaryPopover.astro';
+import AnalyticsBeacon from '../components/AnalyticsBeacon.astro';
+import { switchLangPath, UI, type Lang } from '../i18n';
+import { getAllPosts, toPostSummary } from '../lib/blog';
+import { SITE } from '../lib/site';
 
 interface Props {
+  lang: Lang;
   title?: string;
   description?: string;
+  canonical?: string;
   image?: string;
   type?: 'website' | 'article';
-  published?: Date;
-  jsonLd?: Record<string, unknown>;
-  /** Canonical path when it is not this URL (a blog post canonicalizes to its own language's URL). */
-  canonicalPath?: string;
-  /** false when the page has no translation of its own (blog posts): no hreflang alternates. */
-  alternates?: boolean;
+  publishedTime?: string;
+  noindex?: boolean;
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
 }
-const lang = getLang(Astro.url);
-const text = SITE_TEXT[lang];
-const { title, description = text.description, image = '/og.png', type = 'website', published, jsonLd, canonicalPath, alternates = true } =
-  Astro.props;
-const fullTitle = title ? `${title} | behitek` : text.title;
-const canonical = new URL(canonicalPath ?? Astro.url.pathname, SITE.url).toString();
-const alt = (l: Lang) => new URL(altPath(Astro.url.pathname, l), SITE.url).toString();
-const other: Lang = lang === 'vi' ? 'en' : 'vi';
-const ogImage = new URL(image, SITE.url).toString();
-const person = {
+
+const {
+  lang,
+  title = UI[lang].siteTitle,
+  description = UI[lang].siteDesc,
+  canonical,
+  image = SITE.ogImage,
+  type = 'website',
+  publishedTime,
+  noindex = false,
+  jsonLd,
+} = Astro.props;
+
+const currentPath = Astro.url.pathname;
+const canonicalUrl = canonical || new URL(currentPath, SITE.url).toString();
+const enUrl = new URL(switchLangPath(currentPath, 'en'), SITE.url).toString();
+const viUrl = new URL(switchLangPath(currentPath, 'vi'), SITE.url).toString();
+const ogImageUrl = image.startsWith('http') ? image : new URL(image, SITE.url).toString();
+
+const allPosts = (await getAllPosts()).map(toPostSummary);
+
+const baseJsonLd = {
   '@context': 'https://schema.org',
   '@type': 'Person',
-  name: SITE.personAscii,
-  alternateName: [SITE.person, 'behitek'],
+  name: SITE.person,
+  alternateName: ['Hiếu Nguyễn', 'behitek'],
   url: SITE.url,
   email: `mailto:${SITE.email}`,
-  jobTitle: SITE_TEXT.en.role,
-  image: new URL('/images/me.webp', SITE.url).toString(),
-  sameAs: [SITE.links.github, SITE.links.linkedin, SITE.links.x],
-  knowsAbout: ['Retrieval-Augmented Generation', 'AI agents', 'NLP', 'Next.js', 'Go', 'PostgreSQL', 'Cloudflare'],
-  alumniOf: 'Japan Advanced Institute of Science and Technology',
+  jobTitle: 'AI Engineering Leader & Senior Applied AI Engineer',
+  sameAs: [SITE.links.github, SITE.links.linkedin, SITE.links.luyencode],
 };
+
+const ldItems = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [baseJsonLd];
 ---
 
 <!doctype html>
-<html lang={lang}>
+<html lang={lang} data-theme="dark">
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{fullTitle}</title>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonical} />
-    {
-      alternates &&
-        LANGS.map((l) => <link rel="alternate" hreflang={l} href={alt(l)} />)
-    }
-    {alternates && <link rel="alternate" hreflang="x-default" href={alt('vi')} />}
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="alternate" type="application/rss+xml" title="behitek blog" href="/rss.xml" />
-    <link rel="sitemap" href="/sitemap-index.xml" />
-    <meta name="theme-color" content="#0b4f9c" />
-    <meta name="author" content={SITE.personAscii} />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="alternate" hreflang="en" href={enUrl} />
+    <link rel="alternate" hreflang="vi" href={viUrl} />
+    <link rel="alternate" hreflang="x-default" href={enUrl} />
+    <link rel="alternate" type="application/rss+xml" title="behitek.com RSS" href="/rss.xml" />
+
+    <!-- OpenGraph & Twitter -->
+    <meta property="og:site_name" content={SITE.name} />
     <meta property="og:type" content={type} />
-    <meta property="og:site_name" content="behitek" />
-    <meta property="og:locale" content={OG_LOCALE[lang]} />
-    {alternates && <meta property="og:locale:alternate" content={OG_LOCALE[other]} />}
-    <meta property="og:url" content={canonical} />
-    <meta property="og:title" content={fullTitle} />
+    <meta property="og:locale" content={lang === 'vi' ? 'vi_VN' : 'en_US'} />
+    <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:image" content={ogImage} />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={ogImageUrl} />
+    {publishedTime && <meta property="article:published_time" content={publishedTime} />}
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:creator" content="@behitek_" />
-    {published && <meta property="article:published_time" content={published.toISOString()} />}
-    <script type="application/ld+json" set:html={JSON.stringify(jsonLd ?? person)} />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImageUrl} />
+
+    {ldItems.map((obj) => <script type="application/ld+json" set:html={JSON.stringify(obj)} />)}
+
+    <!-- Anti-flash theme loader -->
+    <script is:inline>
+      (() => {
+        try {
+          const saved = localStorage.getItem('bh_theme');
+          if (saved === 'light' || saved === 'dark') {
+            document.documentElement.dataset.theme = saved;
+          }
+        } catch {}
+      })();
+    </script>
   </head>
   <body>
-    <a class="skip" href="#main">{UI[lang].skip}</a>
-    <Header />
-    <main id="main">
+    <Header lang={lang} currentPath={currentPath} />
+    <main>
       <slot />
     </main>
-    <Footer />
-    <ChatWidget />
+    <Footer lang={lang} />
+    <CommandPalette lang={lang} currentPath={currentPath} posts={allPosts} />
+    <LiveChat lang={lang} />
+    <GlossaryPopover lang={lang} />
+    <AnalyticsBeacon lang={lang} />
   </body>
 </html>
