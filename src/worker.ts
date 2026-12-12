@@ -415,13 +415,17 @@ export default {
     if (url.pathname === '/api/admin/stats') {
       if (!(await isAdminAuthorized(req, env))) return json({ error: 'unauthorized' }, 401);
       const analytics = env.ANALYTICS.get(env.ANALYTICS.idFromName('global'));
-      return analytics.fetch('https://analytics/stats');
+      const res = await analytics.fetch('https://analytics/stats');
+      if (!res.ok) return json({ error: 'Analytics temporarily unavailable (HTTP ' + res.status + ').' }, 502);
+      return res;
     }
     if (url.pathname === '/api/admin/visitor') {
       if (!(await isAdminAuthorized(req, env))) return json({ error: 'unauthorized' }, 401);
       const vid = url.searchParams.get('vid') || '';
       const analytics = env.ANALYTICS.get(env.ANALYTICS.idFromName('global'));
-      return analytics.fetch(`https://analytics/visitor?vid=${encodeURIComponent(vid)}`);
+      const res = await analytics.fetch(`https://analytics/visitor?vid=${encodeURIComponent(vid)}`);
+      if (!res.ok) return json({ error: 'Analytics temporarily unavailable (HTTP ' + res.status + ').' }, 502);
+      return res;
     }
 
     // Admin Live Chat Management & Optional Local LLM Controls
@@ -429,11 +433,13 @@ export default {
       if (!(await isAdminAuthorized(req, env))) return json({ error: 'unauthorized' }, 401);
       const analytics = env.ANALYTICS.get(env.ANALYTICS.idFromName('global'));
       const res = await analytics.fetch('https://analytics/chat-index/list');
+      if (!res.ok) return json({ error: 'Chat index temporarily unavailable (HTTP ' + res.status + ').' }, 502);
       const data = await res.json<{
         threads: unknown[];
         totalUnread: number;
         llm: { enabled: boolean; usedToday: number; cooldownUntil: number; failCount: number };
-      }>();
+      }>().catch(() => null);
+      if (!data) return json({ error: 'Chat index returned a bad payload.' }, 502);
       return json({
         ...data,
         llm: {
@@ -451,12 +457,14 @@ export default {
       if (!CID_RE.test(cid)) return json({ error: 'Invalid chat id' }, 400);
       const stub = env.CHAT.get(env.CHAT.idFromName(cid));
       const stateRes = await stub.fetch('https://chat/state', { headers: { 'x-chat-id': cid } });
+      if (!stateRes.ok) return json({ error: 'Conversation temporarily unavailable (HTTP ' + stateRes.status + ').' }, 502);
       const state = await stateRes.json<{
         cid: string;
         meta: Record<string, string>;
         online: number;
         messages: unknown[];
-      }>();
+      }>().catch(() => null);
+      if (!state) return json({ error: 'Conversation returned a bad payload.' }, 502);
       const analytics = env.ANALYTICS.get(env.ANALYTICS.idFromName('global'));
       ctx.waitUntil(
         analytics.fetch('https://analytics/chat-index/read', {

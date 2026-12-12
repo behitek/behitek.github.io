@@ -311,6 +311,22 @@ export function renderAdminHtml(opts: AdminUiOpts): string {
 
             const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+            // Safe API fetch: 10s timeout + never throws on bad JSON, so the UI can
+            // always show an error state instead of hanging on "Loading..." forever.
+            async function apiFetch(url, opts = {}) {
+              const ctrl = new AbortController();
+              const timer = setTimeout(() => ctrl.abort(), 10000);
+              try {
+                const res = await fetch(url, { ...opts, signal: ctrl.signal });
+                const data = await res.json().catch(() => null);
+                return { ok: res.ok, status: res.status, data };
+              } catch (err) {
+                return { ok: false, status: 0, data: null, error: err && err.name === 'AbortError' ? 'Request timed out' : 'Network error' };
+              } finally {
+                clearTimeout(timer);
+              }
+            }
+
             const relTime = (ts) => {
               if (!ts) return '';
               const diff = Math.max(0, Math.floor((Date.now() - ts) / 1000));
@@ -412,7 +428,7 @@ export function renderAdminHtml(opts: AdminUiOpts): string {
               el.innerHTML = items.map((t) => {
                 const title = t.name ? esc(t.name) : ('Anonymous #' + esc(t.cid.slice(0, 7)));
                 const prefix = t.last_who === 'a' ? 'You: ' : t.last_who === 'b' ? 'AI: ' : '';
-                return '<div class="thread-row ' + (selectedCid === t.cid ? 'active' : '') + '" onclick="openChatThread(\'' + esc(t.cid) + '\')">' +
+                return '<div class="thread-row ' + (selectedCid === t.cid ? 'active' : '') + '" data-cid="' + esc(t.cid) + '">' +
                   '<div class="thread-top">' +
                     '<div class="thread-name">' + title + (t.contact ? ' <span style="font-weight:400;color:var(--ink2);font-size:11.5px;">(' + esc(t.contact) + ')</span>' : '') + '</div>' +
                     '<div class="thread-time mono">' + esc(relTime(t.last_ts)) + '</div>' +
@@ -430,9 +446,22 @@ export function renderAdminHtml(opts: AdminUiOpts): string {
             }
 
             async function loadChats() {
-              const res = await fetch('/api/admin/chats');
-              if (!res.ok) { location.reload(); return; }
-              chatListData = await res.json();
+              const { ok, status, data, error } = await apiFetch('/api/admin/chats');
+              if (!ok) {
+                // Never location.reload() here: on 401/500 that caused an infinite
+                // reload loop that looked like "Loading conversations..." forever.
+                const listEl = document.getElementById('chatThreadList');
+                if (status === 401) {
+                  listEl.innerHTML = '<div class="empty-state">Session expired or not authorized.' +
+                    '<br><button type="button" class="btn primary" style="margin-top:10px;" onclick="location.reload()">Sign in again</button></div>';
+                } else if (!chatListData) {
+                  listEl.innerHTML = '<div class="empty-state">Could not load conversations (' + esc(error || ('HTTP ' + status)) + ').' +
+                    '<br><button type="button" class="btn" style="margin-top:10px;" onclick="loadChats()">↻ Retry</button></div>';
+                }
+                // If we already have a list rendered, keep it (transient refresh failure).
+                return;
+              }
+              chatListData = data;
               const pill = document.getElementById('unreadTotalPill');
               if (chatListData.totalUnread > 0) {
                 pill.textContent = String(chatListData.totalUnread);
@@ -451,12 +480,15 @@ export function renderAdminHtml(opts: AdminUiOpts): string {
               if (!silent) {
                 pane.innerHTML = '<div class="empty-state">Loading conversation...</div>';
               }
-              const res = await fetch('/api/admin/chat?cid=' + encodeURIComponent(cid));
-              if (!res.ok) {
-                pane.innerHTML = '<div class="empty-state">Failed to load conversation.</div>';
+              const { ok, data, error } = await apiFetch('/api/admin/chat?cid=' + encodeURIComponent(cid));
+              if (!ok || !data) {
+                if (!silent) {
+                  pane.innerHTML = '<div class="empty-state">Failed to load conversation (' + esc(error || 'request failed') + ').' +
+                    '<br><button type="button" class="btn" style="margin-top:10px;" data-act="retry-thread" data-cid="' + esc(cid) + '">↻ Retry</button></div>';
+                }
                 return;
               }
-              selectedChatState = await res.json();
+              selectedChatState = data;
               renderChatDetail();
               // Clear local unread counter immediately
               if (chatListData?.threads) {
@@ -511,18 +543,18 @@ export function renderAdminHtml(opts: AdminUiOpts): string {
                       '<span>Page: ' + esc(m.page || '/') + '</span>' +
                       (m.country ? '<span>🌍 ' + esc(m.country) + '</span>' : '') +
                       '<span>Lang: ' + esc((m.lang || 'en').toUpperCase()) + '</span>' +
-                      (m.vid ? '<a href="#" onclick="jumpToVisitor(\'' + esc(m.vid) + '\');return false;" style="color:var(--accent);">Inspect activity trail →</a>' : '') +
+                      (m.vid ? '<a href="#" data-act="trail" data-vid="' + esc(m.vid) + '" style="color:var(--accent);">Inspect activity trail →</a>' : '') +
                     '</div>' +
                   '</div>' +
                   '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
-                    '<button type="button" class="btn" onclick="controlChat({aiPaused:' + (!aiPaused) + '})">' + (aiPaused ? 'Resume AI' : 'Pause AI') + '</button>' +
-                    '<button type="button" class="btn" onclick="controlChat({status:\'' + (isResolved ? 'open' : 'resolved') + '\'})">' + (isResolved ? 'Reopen' : '✓ Resolve') + '</button>' +
-                    '<button type="button" class="btn danger" onclick="deleteChat()">Delete</button>' +
+                    '<button type="button" class="btn" data-act="ai">' + (aiPaused ? 'Resume AI' : 'Pause AI') + '</button>' +
+                    '<button type="button" class="btn" data-act="resolve" data-status="' + (isResolved ? 'open' : 'resolved') + '">' + (isResolved ? 'Reopen' : '✓ Resolve') + '</button>' +
+                    '<button type="button" class="btn danger" data-act="delete">Delete</button>' +
                   '</div>' +
                 '</div>' +
                 '<div class="chat-msgs" id="adminChatMsgs">' + msgsHtml + '</div>' +
                 '<form class="chat-reply-box" onsubmit="sendAdminReply(event)">' +
-                  '<textarea id="adminReplyInput" rows="2" placeholder="Reply live to ' + title + '... (Ctrl+Enter to send)" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key===\'Enter\'){sendAdminReply(event);}"></textarea>' +
+                  '<textarea id="adminReplyInput" rows="2" placeholder="Reply live to ' + title + '... (Ctrl+Enter to send)"></textarea>' +
                   '<button type="submit" class="btn primary" id="adminSendBtn" style="padding:10px 16px;white-space:nowrap;">Send Reply</button>' +
                 '</form>';
 
@@ -530,6 +562,11 @@ export function renderAdminHtml(opts: AdminUiOpts): string {
               if (msgsEl) msgsEl.scrollTop = msgsEl.scrollHeight;
               const draftEl = document.getElementById('adminReplyInput');
               if (draftEl && prevDraft) draftEl.value = prevDraft;
+              if (draftEl) {
+                draftEl.addEventListener('keydown', (ev) => {
+                  if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') sendAdminReply(ev);
+                });
+              }
               if (draftEl && wasFocused) draftEl.focus();
             }
 
@@ -551,7 +588,11 @@ export function renderAdminHtml(opts: AdminUiOpts): string {
                   inp.value = '';
                   await openChatThread(selectedCid, true);
                   await loadChats();
+                } else {
+                  alert('Reply failed (HTTP ' + r.status + '). Your text is still in the box — please try again.');
                 }
+              } catch {
+                alert('Reply failed (network error). Your text is still in the box — please try again.');
               } finally {
                 if (btn) btn.disabled = false;
               }
@@ -615,8 +656,11 @@ export function renderAdminHtml(opts: AdminUiOpts): string {
               document.getElementById('selectedVid').textContent = vid;
               const trailEl = document.getElementById('visitorTrail');
               trailEl.textContent = 'Loading...';
-              const res = await fetch('/api/admin/visitor?vid=' + encodeURIComponent(vid));
-              const data = await res.json();
+              const { ok, data, error } = await apiFetch('/api/admin/visitor?vid=' + encodeURIComponent(vid));
+              if (!ok || !data) {
+                trailEl.textContent = 'Failed to load activity trail (' + (error || 'request failed') + ').';
+                return;
+              }
               if (!data.events?.length) { trailEl.textContent = 'No events recorded.'; return; }
               trailEl.innerHTML = data.events.map(ev => {
                 const t = new Date(ev.ts).toLocaleString();
@@ -628,9 +672,16 @@ export function renderAdminHtml(opts: AdminUiOpts): string {
             }
 
             async function loadStats() {
-              const res = await fetch('/api/admin/stats');
-              if (!res.ok) { location.reload(); return; }
-              statsData = await res.json();
+              const { ok, status, data, error } = await apiFetch('/api/admin/stats');
+              if (!ok) {
+                if (!statsData) {
+                  document.getElementById('kpis').innerHTML =
+                    '<div class="card" style="grid-column:1/-1;color:var(--ink2);">Could not load analytics (' + esc(error || ('HTTP ' + status)) + ').' +
+                    '<br><button type="button" class="btn" style="margin-top:10px;" onclick="loadStats()">↻ Retry</button></div>';
+                }
+                return;
+              }
+              statsData = data;
               const k = statsData.kpis;
               const kpiCard = (title, obj) => '<div class="card"><div class="kpi-label mono">' + title + '</div><div class="kpi-val">' + (obj.pageviews||0) + ' <span style="font-size:13px;color:var(--ink2);font-weight:400;">views</span></div><div class="kpi-sub mono">' + (obj.visitors||0) + ' users · ' + (obj.clicks||0) + ' clicks</div></div>';
               document.getElementById('kpis').innerHTML =
@@ -648,7 +699,7 @@ export function renderAdminHtml(opts: AdminUiOpts): string {
                 (statsData.topClicks.map(c => '<tr><td><strong>' + esc(c.label) + '</strong>' + (c.href ? '<div class="mono" style="font-size:11px;color:var(--ink2)">' + esc(c.href) + '</div>' : '') + '</td><td class="mono">' + esc(c.path) + '</td><td>' + c.clicks + '</td></tr>').join('') || '<tr><td colspan="3">No clicks yet</td></tr>');
 
               document.getElementById('visitorsTable').innerHTML = '<tr><th>Visitor</th><th>Last Page</th><th>Views / Clicks</th><th>Last Seen</th></tr>' +
-                (statsData.recentVisitors.map(v => '<tr class="clickable" onclick="inspectVisitor(\'' + esc(v.vid) + '\')"><td class="mono" style="color:var(--accent)">' + esc(v.vid.slice(0,12)) + '<div style="font-size:10.5px;color:var(--ink2)">' + esc(v.country||'LOCAL') + ' · ' + esc(v.device) + '</div></td><td class="mono">' + esc(v.last_path) + '</td><td class="mono">' + (v.pageviews||0) + ' / ' + (v.clicks||0) + '</td><td class="mono" style="font-size:11px">' + esc(new Date(v.last_ts).toLocaleTimeString()) + '</td></tr>').join('') || '<tr><td colspan="4">No visitors yet</td></tr>');
+                (statsData.recentVisitors.map(v => '<tr class="clickable" data-vid="' + esc(v.vid) + '"><td class="mono" style="color:var(--accent)">' + esc(v.vid.slice(0,12)) + '<div style="font-size:10.5px;color:var(--ink2)">' + esc(v.country||'LOCAL') + ' · ' + esc(v.device) + '</div></td><td class="mono">' + esc(v.last_path) + '</td><td class="mono">' + (v.pageviews||0) + ' / ' + (v.clicks||0) + '</td><td class="mono" style="font-size:11px">' + esc(new Date(v.last_ts).toLocaleTimeString()) + '</td></tr>').join('') || '<tr><td colspan="4">No visitors yet</td></tr>');
 
               document.getElementById('refTable').innerHTML = '<tr><th>Referrer</th><th>Visits</th></tr>' +
                 (statsData.referrers.map(r => '<tr><td class="mono">' + esc(r.ref) + '</td><td>' + r.visits + '</td></tr>').join('') || '<tr><td colspan="2">No data</td></tr>');
@@ -657,6 +708,30 @@ export function renderAdminHtml(opts: AdminUiOpts): string {
                 statsData.countries.map(c => '<tr><td class="mono">🌍 ' + esc(c.country) + '</td><td>' + c.visitors + '</td></tr>').join('') +
                 statsData.devices.map(d => '<tr><td class="mono">💻 ' + esc(d.device) + '</td><td>' + d.visitors + '</td></tr>').join('');
             }
+
+            // Delegated click handlers. IMPORTANT: rows/buttons carry data-* attributes
+            // instead of inline onclick="fn('...')" strings — embedding quotes inside
+            // onclick attributes of this template-literal-generated script once produced
+            // a SyntaxError that killed the whole console (stuck on "Loading conversations...").
+            document.getElementById('chatThreadList').addEventListener('click', (e) => {
+              const row = e.target.closest('.thread-row');
+              if (row && row.dataset.cid) openChatThread(row.dataset.cid);
+            });
+            document.getElementById('chatDetailPane').addEventListener('click', (e) => {
+              const el = e.target.closest('[data-act]');
+              if (!el) return;
+              e.preventDefault();
+              const act = el.dataset.act;
+              if (act === 'ai') controlChat({ aiPaused: !(selectedChatState?.meta?.ai_paused === '1') });
+              else if (act === 'resolve') controlChat({ status: el.dataset.status });
+              else if (act === 'delete') deleteChat();
+              else if (act === 'trail') jumpToVisitor(el.dataset.vid);
+              else if (act === 'retry-thread') openChatThread(el.dataset.cid);
+            });
+            document.getElementById('visitorsTable').addEventListener('click', (e) => {
+              const tr = e.target.closest('tr[data-vid]');
+              if (tr && tr.dataset.vid) inspectVisitor(tr.dataset.vid);
+            });
 
             loadChats();
             // Auto-refresh live chats every 6 seconds while tab is visible
