@@ -10,12 +10,16 @@ export interface AdminUiOpts {
 
 export function renderAdminHtml(opts: AdminUiOpts): string {
   const { needsLogin, devNoSecret, maskedEmail, hasEmailLogin, hasTelegram } = opts;
-  const deliveryHint = [
-    hasEmailLogin ? `email (${maskedEmail || 'configured address'})` : '',
-    hasTelegram ? 'Telegram' : '',
-  ]
-    .filter(Boolean)
-    .join(' & ');
+  const escAttr = (s: string) =>
+    s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+  const emailChip = maskedEmail ? `<span class="email-chip">${escAttr(maskedEmail)}</span>` : '';
+  const deliveryHint =
+    [
+      hasEmailLogin && emailChip ? emailChip : hasEmailLogin ? 'your owner email' : '',
+      hasTelegram ? 'Telegram' : '',
+    ]
+      .filter(Boolean)
+      .join(' & ') || 'your owner email';
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -24,17 +28,28 @@ export function renderAdminHtml(opts: AdminUiOpts): string {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
   <title>Admin Console | behitek.com</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Be+Vietnam+Pro:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap"
+    rel="stylesheet"
+  />
   <style>
     :root {
       --bg: #0a0d13; --card: #111622; --card2: #171e2f; --ink: #ecf1f8; --ink2: #94a3b8;
-      --line: rgba(148,163,184,0.18); --accent: #2dd4bf; --accent2: #38bdf8; --ai: #a78bfa; --danger: #f87171; --warn: #fbbf24;
+      --line: rgba(148,163,184,0.18); --line-strong: rgba(148,163,184,0.3);
+      --accent: #2dd4bf; --accent2: #38bdf8; --ai: #a78bfa; --danger: #f87171; --warn: #fbbf24;
+      --accent-ink: #041517; --grid-dot: rgba(148,163,184,0.13);
+      --display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+      --sans: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+      --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { background: var(--bg); color: var(--ink); font-family: system-ui, -apple-system, sans-serif; font-size: 14px; line-height: 1.55; padding: 20px; }
+    body { background: var(--bg); background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px); background-size: 24px 24px; color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.55; padding: 20px; -webkit-font-smoothing: antialiased; }
     .wrap { max-width: 1260px; margin: 0 auto; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .mono { font-family: var(--mono); }
     header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; padding-bottom: 16px; border-bottom: 1px solid var(--line); margin-bottom: 18px; }
-    h1 { font-size: 21px; letter-spacing: -0.02em; }
+    h1 { font-family: var(--display); font-size: 21px; letter-spacing: -0.02em; }
     .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; border: 1px solid var(--accent); color: var(--accent); background: rgba(45,212,191,0.1); }
     .badge.ai { border-color: var(--ai); color: var(--ai); background: rgba(167,139,250,0.12); }
     .badge.warn { border-color: var(--warn); color: var(--warn); background: rgba(251,191,36,0.12); }
@@ -73,7 +88,24 @@ export function renderAdminHtml(opts: AdminUiOpts): string {
     tr.clickable:hover { background: rgba(45,212,191,0.08); }
     .timeline-item { padding: 9px 10px; border-left: 2px solid var(--accent); background: var(--card2); border-radius: 0 8px 8px 0; margin-bottom: 8px; }
     .timeline-item.click { border-left-color: var(--accent2); }
-    .login-box { max-width: 410px; margin: 12vh auto; }
+    /* Passwordless login — behitek.com site design language */
+    .login-shell { min-height: calc(100vh - 40px); display: grid; place-items: center; }
+    .login-card { width: min(440px, 100%); background: var(--card); border: 1px solid var(--line-strong); border-radius: 16px; padding: 28px; box-shadow: 0 24px 60px rgba(0,0,0,0.4); position: relative; overflow: hidden; }
+    .login-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+    .login-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; }
+    .login-brand-name { font-family: var(--display); font-weight: 700; font-size: 16px; letter-spacing: -0.01em; }
+    .login-chip { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; padding: 5px 12px; border-radius: 999px; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.08em; border: 1px solid rgba(45,212,191,0.4); background: rgba(45,212,191,0.1); color: var(--accent); }
+    .pulse-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); animation: bhPulse 2s ease-in-out infinite; }
+    @keyframes bhPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+    .login-kicker { font-family: var(--mono); font-size: 10.5px; color: var(--ink2); text-transform: uppercase; letter-spacing: 0.16em; margin-bottom: 8px; }
+    .login-title { font-family: var(--display); font-size: 24px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 8px; }
+    .login-sub { color: var(--ink2); font-size: 13.5px; margin-bottom: 18px; }
+    .email-chip { font-family: var(--mono); font-size: 12px; color: var(--accent); background: rgba(45,212,191,0.08); border: 1px solid rgba(45,212,191,0.25); padding: 1px 7px; border-radius: 6px; white-space: nowrap; }
+    .btn-primary-lg { display: flex; width: 100%; align-items: center; justify-content: center; gap: 8px; padding: 12px 20px; border-radius: 9px; background: var(--accent); color: var(--accent-ink); font-family: var(--sans); font-weight: 600; font-size: 14px; border: none; cursor: pointer; transition: transform 0.15s, filter 0.15s; }
+    .btn-primary-lg:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.07); }
+    .btn-primary-lg:disabled { opacity: 0.55; cursor: not-allowed; }
+    .login-tip { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink2); }
+    .login-tip code { font-family: var(--mono); font-size: 11.5px; color: var(--ink); background: var(--card2); padding: 1px 5px; border-radius: 5px; }
     input, textarea { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; }
     input:focus, textarea:focus { outline: none; border-color: var(--accent); }
     .code-input { letter-spacing: 0.35em; text-align: center; font-size: 20px; font-weight: 700; margin: 10px 0 12px; }
@@ -128,26 +160,37 @@ export function renderAdminHtml(opts: AdminUiOpts): string {
   <div class="wrap">
     ${
       needsLogin
-        ? `<div class="card login-box">
-            <span class="badge mono" style="margin-bottom:10px;">PASSWORDLESS LOGIN</span>
-            <h1 style="margin-bottom:6px;">behitek.com Admin</h1>
-            <p style="color:var(--ink2);font-size:13.5px;margin-bottom:16px;">
-              No password needed. We will send a one-time magic link and 6-digit code to your ${deliveryHint || 'owner email'}.
-            </p>
-            <button type="button" id="sendCodeBtn" class="btn primary" style="width:100%;padding:11px;" onclick="requestCode()">
-              Send login link &amp; code to my email
-            </button>
-            <div class="status-msg" id="loginStatus"></div>
+        ? `<div class="login-shell">
+            <div class="login-card">
+              <div class="login-brand">
+                <svg width="30" height="30" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                  <rect x="2" y="2" width="60" height="60" rx="15" fill="#0b111c" stroke="var(--accent)" stroke-width="4" />
+                  <path d="M16 21L30 32L16 43" stroke="var(--accent)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M34 43H48" stroke="var(--accent2)" stroke-width="5.5" stroke-linecap="round" />
+                </svg>
+                <span class="login-brand-name">behitek.com</span>
+                <span class="login-chip"><span class="pulse-dot"></span>PRIVATE CONSOLE</span>
+              </div>
+              <div class="login-kicker">ACCESS // PASSWORDLESS_LOGIN</div>
+              <h1 class="login-title">Sign in to your console</h1>
+              <p class="login-sub">
+                No password needed. A one-time magic link &amp; 6-digit code will be sent to ${deliveryHint}.
+              </p>
+              <button type="button" id="sendCodeBtn" class="btn-primary-lg" onclick="requestCode()">
+                Send login link &amp; code
+              </button>
+              <div class="status-msg" id="loginStatus"></div>
 
-            <form id="codeForm" style="display:none;margin-top:14px;padding-top:14px;border-top:1px solid var(--line);" onsubmit="verifyCode(event)">
-              <label for="otpInput" style="font-size:12.5px;color:var(--ink2);">Or enter the 6-digit code from your email:</label>
-              <input id="otpInput" class="code-input mono" type="text" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code" required />
-              <button type="submit" class="btn primary" style="width:100%;padding:10px;">Sign in (stays logged in 30 days)</button>
-            </form>
+              <form id="codeForm" style="display:none;margin-top:14px;padding-top:16px;border-top:1px solid var(--line);" onsubmit="verifyCode(event)">
+                <label for="otpInput" style="display:block;font-size:12.5px;color:var(--ink2);margin-bottom:2px;">Or enter the 6-digit code from your email:</label>
+                <input id="otpInput" class="code-input mono" type="text" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code" required />
+                <button type="submit" class="btn-primary-lg">Sign in (stays logged in 30 days)</button>
+              </form>
 
-            <p style="margin-top:16px;font-size:12px;color:var(--ink2);">
-              Tip: You can also put <code>behitek.com/admin</code> behind Cloudflare Zero Trust Access for instant single-click email login.
-            </p>
+              <p class="login-tip">
+                Tip: you can also put <code>behitek.com/admin</code> behind Cloudflare Zero Trust Access for instant single-click email login.
+              </p>
+            </div>
           </div>
           <script>
             async function requestCode() {
