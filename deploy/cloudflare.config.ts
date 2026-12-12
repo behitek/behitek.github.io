@@ -29,6 +29,7 @@ export default defineConfig({
       ASSETS: bindings.assets(),
       CHAT: bindings.durableObject({ worker: 'behitek-v2', exportName: 'ChatRoom' }),
       ANALYTICS: bindings.durableObject({ worker: 'behitek-v2', exportName: 'AnalyticsStore' }),
+      MAILER: bindings.sendEmail({ allowedSenderAddresses: ['chat@behitek.com'] }),
     },
   },
 });

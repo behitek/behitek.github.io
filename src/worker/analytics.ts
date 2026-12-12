@@ -48,6 +48,14 @@ export class AnalyticsStore extends DurableObject<Env> {
         cid TEXT NOT NULL,
         created_at INTEGER NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS admin_codes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        code_hash TEXT NOT NULL,
+        token_hash TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL,
+        used INTEGER NOT NULL DEFAULT 0
+      );
     `);
   }
 
@@ -296,6 +304,52 @@ export class AnalyticsStore extends DurableObject<Env> {
         )
         .toArray();
       return Response.json({ vid, events });
+    }
+
+    // 6. Passwordless Admin OTP / Magic Link storage (rate-limited, 10-min TTL, single-use)
+    if (url.pathname === '/admin-code/create' && req.method === 'POST') {
+      const now = Date.now();
+      const recent = this.sql
+        .exec<{ n: number }>(`SELECT COUNT(*) AS n FROM admin_codes WHERE created_at > ?`, now - 30_000)
+        .one().n;
+      if (recent > 0) return Response.json({ ok: false, error: 'rate_limited' }, { status: 429 });
+
+      const { codeHash, tokenHash } = await req.json<{ codeHash: string; tokenHash: string }>();
+      this.sql.exec(`DELETE FROM admin_codes WHERE expires_at < ? OR used = 1`, now);
+      this.sql.exec(
+        `INSERT INTO admin_codes (code_hash, token_hash, created_at, expires_at, used) VALUES (?, ?, ?, ?, 0)`,
+        codeHash,
+        tokenHash,
+        now,
+        now + 10 * 60_000,
+      );
+      return Response.json({ ok: true });
+    }
+
+    if (url.pathname === '/admin-code/verify' && req.method === 'POST') {
+      const now = Date.now();
+      const { codeHash, tokenHash } = await req.json<{ codeHash?: string; tokenHash?: string }>();
+      let row: { id: number } | undefined;
+      if (tokenHash) {
+        row = this.sql
+          .exec<{ id: number }>(
+            `SELECT id FROM admin_codes WHERE token_hash = ? AND used = 0 AND expires_at > ? LIMIT 1`,
+            tokenHash,
+            now,
+          )
+          .toArray()[0];
+      } else if (codeHash) {
+        row = this.sql
+          .exec<{ id: number }>(
+            `SELECT id FROM admin_codes WHERE code_hash = ? AND used = 0 AND expires_at > ? LIMIT 1`,
+            codeHash,
+            now,
+          )
+          .toArray()[0];
+      }
+      if (!row) return Response.json({ ok: false });
+      this.sql.exec(`UPDATE admin_codes SET used = 1 WHERE id = ?`, row.id);
+      return Response.json({ ok: true });
     }
 
     return new Response('not found', { status: 404 });

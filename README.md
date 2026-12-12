@@ -64,4 +64,4 @@ Uses `cf` CLI (`deploy/cloudflare.config.ts`, Worker `behitek-v2`, domain `behit
    ```
    https://behitek.com/api/tg/setup?secret=<YOUR_TG_SECRET>
    ```
-4. Open `https://behitek.com/admin` and sign in with `ADMIN_SECRET` to inspect live visitor & click analytics!
+4. Open `https://behitek.com/admin` and click **Send login link & code to my email** (sent via Cloudflare Email Routing to `NOTIFY_EMAIL`, stays signed in for 30 days). You can also optionally put `behitek.com/admin` behind **Cloudflare Zero Trust Access** and set `CF_ACCESS_TEAM_DOMAIN` + `CF_ACCESS_AUD` for zero-click Access login.

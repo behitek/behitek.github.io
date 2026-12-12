@@ -1,6 +1,22 @@
-// Self-contained Private Analytics & Activity Dashboard served at /admin (noindex, auth-protected).
+// Self-contained Private Analytics & Activity Dashboard served at /admin (noindex, passwordless email & CF Access auth).
 
-export function renderAdminHtml(needsLogin: boolean, devNoSecret: boolean): string {
+export interface AdminUiOpts {
+  needsLogin: boolean;
+  devNoSecret: boolean;
+  maskedEmail: string;
+  hasEmailLogin: boolean;
+  hasTelegram: boolean;
+}
+
+export function renderAdminHtml(opts: AdminUiOpts): string {
+  const { needsLogin, devNoSecret, maskedEmail, hasEmailLogin, hasTelegram } = opts;
+  const deliveryHint = [
+    hasEmailLogin ? `email (${maskedEmail || 'configured address'})` : '',
+    hasTelegram ? 'Telegram' : '',
+  ]
+    .filter(Boolean)
+    .join(' & ');
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -32,6 +48,7 @@ export function renderAdminHtml(needsLogin: boolean, devNoSecret: boolean): stri
     .tabs { display: flex; gap: 6px; }
     .btn { padding: 6px 12px; border-radius: 7px; border: 1px solid var(--line); background: var(--card2); color: var(--ink); cursor: pointer; font: inherit; font-size: 12.5px; }
     .btn.active, .btn.primary { background: var(--accent); color: #051314; border-color: var(--accent); font-weight: 600; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .chart { display: flex; align-items: flex-end; gap: 6px; height: 180px; padding-top: 16px; overflow-x: auto; }
     .bar-col { flex: 1; min-width: 24px; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
     .bar-pair { display: flex; align-items: flex-end; gap: 2px; width: 100%; justify-content: center; height: 135px; }
@@ -46,8 +63,11 @@ export function renderAdminHtml(needsLogin: boolean, devNoSecret: boolean): stri
     tr.clickable:hover { background: rgba(45,212,191,0.08); }
     .timeline-item { padding: 9px 10px; border-left: 2px solid var(--accent); background: var(--card2); border-radius: 0 8px 8px 0; margin-bottom: 8px; }
     .timeline-item.click { border-left-color: var(--accent2); }
-    .login-box { max-width: 380px; margin: 12vh auto; }
-    input { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; margin: 10px 0 14px; }
+    .login-box { max-width: 410px; margin: 12vh auto; }
+    input { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; margin: 10px 0 12px; }
+    .code-input { letter-spacing: 0.35em; text-align: center; font-size: 20px; font-weight: 700; }
+    .status-msg { margin-top: 12px; font-size: 13px; color: var(--accent); min-height: 20px; }
+    .status-msg.err { color: #f87171; }
     @media (max-width: 880px) { .kpi-grid, .grid-2 { grid-template-columns: 1fr; } }
   </style>
 </head>
@@ -56,24 +76,81 @@ export function renderAdminHtml(needsLogin: boolean, devNoSecret: boolean): stri
     ${
       needsLogin
         ? `<div class="card login-box">
+            <span class="badge mono" style="margin-bottom:10px;">PASSWORDLESS LOGIN</span>
             <h1 style="margin-bottom:6px;">behitek.com Analytics</h1>
-            <p style="color:var(--ink2);font-size:13px;">Enter ADMIN_SECRET to access visitor &amp; click activity.</p>
-            <form method="POST" action="/api/admin/login">
-              <input type="password" name="secret" placeholder="ADMIN_SECRET" required autofocus />
-              <button type="submit" class="btn primary" style="width:100%;padding:10px;">Sign In</button>
+            <p style="color:var(--ink2);font-size:13.5px;margin-bottom:16px;">
+              No password needed. We will send a one-time magic link and 6-digit code to your ${deliveryHint || 'owner email'}.
+            </p>
+            <button type="button" id="sendCodeBtn" class="btn primary" style="width:100%;padding:11px;" onclick="requestCode()">
+              Send login link &amp; code to my email
+            </button>
+            <div class="status-msg" id="loginStatus"></div>
+
+            <form id="codeForm" style="display:none;margin-top:14px;padding-top:14px;border-top:1px solid var(--line);" onsubmit="verifyCode(event)">
+              <label for="otpInput" style="font-size:12.5px;color:var(--ink2);">Or enter the 6-digit code from your email:</label>
+              <input id="otpInput" class="code-input mono" type="text" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code" required />
+              <button type="submit" class="btn primary" style="width:100%;padding:10px;">Sign in (stays logged in 30 days)</button>
             </form>
-          </div>`
+
+            <p style="margin-top:16px;font-size:12px;color:var(--ink2);">
+              Tip: You can also put <code>behitek.com/admin</code> behind Cloudflare Zero Trust Access for instant single-click email login.
+            </p>
+          </div>
+          <script>
+            async function requestCode() {
+              const btn = document.getElementById('sendCodeBtn');
+              const st = document.getElementById('loginStatus');
+              btn.disabled = true;
+              st.className = 'status-msg';
+              st.textContent = 'Sending login link & code...';
+              try {
+                const r = await fetch('/api/admin/request-code', { method: 'POST' });
+                const d = await r.json().catch(() => ({}));
+                if (!r.ok) {
+                  st.className = 'status-msg err';
+                  st.textContent = d.error || 'Could not send login email. Try again in 30 seconds.';
+                  btn.disabled = false;
+                  return;
+                }
+                st.textContent = 'Sent! Click the magic link in your email, or enter the 6-digit code below.';
+                document.getElementById('codeForm').style.display = 'block';
+                document.getElementById('otpInput').focus();
+                setTimeout(() => { btn.disabled = false; }, 30000);
+              } catch {
+                st.className = 'status-msg err';
+                st.textContent = 'Network error. Please try again.';
+                btn.disabled = false;
+              }
+            }
+            async function verifyCode(e) {
+              e.preventDefault();
+              const st = document.getElementById('loginStatus');
+              const code = document.getElementById('otpInput').value.trim();
+              const r = await fetch('/api/admin/verify-code', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ code })
+              });
+              if (r.ok) {
+                location.reload();
+              } else {
+                st.className = 'status-msg err';
+                st.textContent = 'Invalid or expired code. Request a fresh one above.';
+              }
+            }
+          </script>`
         : `<header>
             <div>
               <span class="badge mono">PRIVATE CONSOLE</span>
               <h1 style="margin-top:6px;">behitek.com | Visitor &amp; Click Activity</h1>
             </div>
-            <div style="display:flex;gap:8px;align-items:center;">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
               <button class="btn" onclick="loadStats()">↻ Refresh</button>
               <a class="btn" href="/" style="text-decoration:none;">← Back to site</a>
+              <form method="POST" action="/api/admin/logout" style="display:inline;"><button type="submit" class="btn">Sign out</button></form>
             </div>
           </header>
-          ${devNoSecret ? `<div class="warn"><strong>Local Dev Mode:</strong> ADMIN_SECRET is not set. Set <code>ADMIN_SECRET</code> via Wrangler secrets before deploying to production.</div>` : ''}
+          ${devNoSecret ? `<div class="warn"><strong>Local Dev Mode:</strong> No auth secrets set locally. In production, login uses Passwordless Email or Cloudflare Access.</div>` : ''}
 
           <section class="kpi-grid" id="kpis"></section>
 

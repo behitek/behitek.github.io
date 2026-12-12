@@ -1,7 +1,15 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { Env } from './worker/env';
-import { TAG_RE, tg } from './worker/telegram';
+import { TAG_RE, tg, tgSendToOwner } from './worker/telegram';
 import { renderAdminHtml } from './worker/admin-ui';
+import {
+  hmacHex,
+  isAdminAuthorized,
+  makeAdminCookieValue,
+  maskEmail,
+  sendAdminLoginEmail,
+  sha256Hex,
+} from './worker/auth';
 
 export { ChatRoom } from './worker/chat-room';
 export { AnalyticsStore } from './worker/analytics';
@@ -30,7 +38,7 @@ function clientIp(req: Request): string {
 
 function sameOrigin(req: Request): boolean {
   const origin = req.headers.get('origin');
-  if (!origin) return true; // sendBeacon / same-origin WS upgrades may omit Origin in some contexts
+  if (!origin) return true;
   try {
     const o = new URL(origin).host;
     const self = new URL(req.url).host;
@@ -45,18 +53,6 @@ function sameOrigin(req: Request): boolean {
   } catch {
     return false;
   }
-}
-
-async function hmacHex(secret: string, data: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(secret),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign'],
-  );
-  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(data));
-  return Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 function signingSecret(env: Env): string {
@@ -79,7 +75,7 @@ async function verifyChatSig(env: Env, cid: string, sig: string): Promise<boolea
 }
 
 async function verifyTurnstile(env: Env, token: string, ip: string): Promise<boolean> {
-  if (!env.TURNSTILE_SECRET) return true; // local dev without TURNSTILE_SECRET
+  if (!env.TURNSTILE_SECRET) return true;
   if (!token) return false;
   const form = new FormData();
   form.append('secret', env.TURNSTILE_SECRET);
@@ -93,7 +89,7 @@ async function verifyTurnstile(env: Env, token: string, ip: string): Promise<boo
   return Boolean(d.success);
 }
 
-// 1. Live Chat Turnstile Verification -> returns signed session token
+// 1. Live Chat Turnstile Verification -> signed session token
 async function handleChatVerify(req: Request, env: Env): Promise<Response> {
   if (req.method !== 'POST') return json({ error: 'POST required' }, 405);
   if (!sameOrigin(req)) return json({ error: 'Forbidden origin' }, 403);
@@ -167,7 +163,6 @@ async function handleTelegramHook(req: Request, env: Env): Promise<Response> {
 
   if (chatId !== env.TELEGRAM_CHAT_ID) return new Response('ok');
 
-  // Resolve target visitor cid: 1) via Reply tag #c<cid>, 2) via Forum Topic mapping
   let cid: string | null = m.reply_to_message?.text?.match(TAG_RE)?.[1] ?? null;
 
   if (!cid && threadId) {
@@ -270,32 +265,109 @@ async function handleTrack(req: Request, env: Env, ctx: ExecutionContext): Promi
   return new Response(null, { status: 204 });
 }
 
-// 5. Private Admin Analytics Auth + Dashboard
-async function isAdminAuthorized(req: Request, env: Env): Promise<boolean> {
-  if (!env.ADMIN_SECRET) return true; // Local dev convenience when ADMIN_SECRET is unset
-  const auth = req.headers.get('authorization');
-  if (auth === `Bearer ${env.ADMIN_SECRET}`) return true;
-  const cookie = req.headers.get('cookie') || '';
-  const m = cookie.match(/(?:^|;\s*)bh_admin=([^;]+)/);
-  if (!m) return false;
-  const expected = await hmacHex(env.ADMIN_SECRET, 'admin-session-v1');
-  return m[1] === expected;
+// 5. Passwordless Email Login (Magic Link + 6-Digit Code) & Sign Out
+function adminCookieHeader(req: Request, value: string, maxAge = 2_592_000): string {
+  const secure = new URL(req.url).protocol === 'https:' ? '; Secure' : '';
+  return `bh_admin=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
 }
 
-async function handleAdminLogin(req: Request, env: Env): Promise<Response> {
-  if (req.method !== 'POST') return new Response('POST required', { status: 405 });
-  const form = await req.formData().catch(() => null);
-  const secret = String(form?.get('secret') || '');
-  if (!env.ADMIN_SECRET || secret !== env.ADMIN_SECRET) {
-    return new Response('Invalid credentials', { status: 403 });
+async function handleAdminRequestCode(req: Request, env: Env): Promise<Response> {
+  if (req.method !== 'POST') return json({ error: 'POST required' }, 405);
+  if (!sameOrigin(req)) return json({ error: 'Forbidden origin' }, 403);
+  if (!env.NOTIFY_EMAIL && !env.TELEGRAM_CHAT_ID) {
+    return json({ error: 'No owner email or Telegram configured for passwordless login.' }, 500);
   }
-  const token = await hmacHex(env.ADMIN_SECRET, 'admin-session-v1');
-  const secure = new URL(req.url).protocol === 'https:' ? '; Secure' : '';
+
+  // Cryptographically random 6-digit code + 256-bit magic link token
+  const rand = new Uint32Array(1);
+  crypto.getRandomValues(rand);
+  const code = String(rand[0] % 1_000_000).padStart(6, '0');
+  const tokenBytes = new Uint8Array(24);
+  crypto.getRandomValues(tokenBytes);
+  const token = Array.from(tokenBytes, (b) => b.toString(16).padStart(2, '0')).join('');
+
+  const codeHash = await sha256Hex(code);
+  const tokenHash = await sha256Hex(token);
+
+  const analytics = env.ANALYTICS.get(env.ANALYTICS.idFromName('global'));
+  const storeRes = await analytics.fetch('https://analytics/admin-code/create', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ codeHash, tokenHash }),
+  });
+  if (storeRes.status === 429) {
+    return json({ error: 'Please wait 30 seconds before requesting another code.' }, 429);
+  }
+
+  const origin = new URL(req.url).origin;
+  const magicUrl = `${origin}/api/admin/magic?token=${token}`;
+
+  const [emailed, tgRes] = await Promise.all([
+    sendAdminLoginEmail(env, code, magicUrl),
+    env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID
+      ? tgSendToOwner(env, `🔐 behitek.com Admin Login\nCode: ${code}\nLink (10m): ${magicUrl}`)
+      : Promise.resolve(null),
+  ]);
+
+  if (!emailed && !tgRes?.ok) {
+    return json({ error: 'Could not deliver login email. Check NOTIFY_EMAIL and Email Routing.' }, 500);
+  }
+  return json({ ok: true });
+}
+
+async function handleAdminVerifyCode(req: Request, env: Env): Promise<Response> {
+  if (req.method !== 'POST') return json({ error: 'POST required' }, 405);
+  if (!sameOrigin(req)) return json({ error: 'Forbidden origin' }, 403);
+  const body = await req.json<{ code?: string }>().catch(() => null);
+  const code = String(body?.code || '').replace(/\s+/g, '');
+  if (!/^\d{6}$/.test(code)) return json({ error: 'Invalid code' }, 400);
+
+  const analytics = env.ANALYTICS.get(env.ANALYTICS.idFromName('global'));
+  const res = await analytics.fetch('https://analytics/admin-code/verify', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ codeHash: await sha256Hex(code) }),
+  });
+  const data = await res.json<{ ok: boolean }>().catch(() => ({ ok: false }));
+  if (!data.ok) return json({ error: 'Invalid or expired code' }, 403);
+
+  const cookieVal = await makeAdminCookieValue(env);
+  return json({ ok: true }, 200, { 'set-cookie': adminCookieHeader(req, cookieVal) });
+}
+
+async function handleAdminMagic(req: Request, env: Env): Promise<Response> {
+  const token = new URL(req.url).searchParams.get('token') || '';
+  if (!/^[a-f0-9]{32,96}$/.test(token)) return new Response('Invalid login link.', { status: 400 });
+
+  const analytics = env.ANALYTICS.get(env.ANALYTICS.idFromName('global'));
+  const res = await analytics.fetch('https://analytics/admin-code/verify', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ tokenHash: await sha256Hex(token) }),
+  });
+  const data = await res.json<{ ok: boolean }>().catch(() => ({ ok: false }));
+  if (!data.ok) {
+    return new Response('This login link has expired or was already used. Return to /admin to request a new one.', {
+      status: 403,
+    });
+  }
+
+  const cookieVal = await makeAdminCookieValue(env);
   return new Response(null, {
     status: 302,
     headers: {
       location: '/admin',
-      'set-cookie': `bh_admin=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800${secure}`,
+      'set-cookie': adminCookieHeader(req, cookieVal),
+    },
+  });
+}
+
+function handleAdminLogout(req: Request): Response {
+  return new Response(null, {
+    status: 302,
+    headers: {
+      location: '/admin',
+      'set-cookie': adminCookieHeader(req, '', 0),
     },
   });
 }
@@ -313,16 +385,31 @@ export default {
     }
     if (url.pathname === '/api/tg/setup') return handleTelegramSetup(req, env);
 
+    // Passwordless Admin Auth Routes
+    if (url.pathname === '/api/admin/request-code') return handleAdminRequestCode(req, env);
+    if (url.pathname === '/api/admin/verify-code') return handleAdminVerifyCode(req, env);
+    if (url.pathname === '/api/admin/magic') return handleAdminMagic(req, env);
+    if (url.pathname === '/api/admin/logout') return handleAdminLogout(req);
+
     // Private Admin Console & Analytics APIs
-    if (url.pathname === '/api/admin/login') return handleAdminLogin(req, env);
     if (url.pathname === '/admin' || url.pathname === '/admin/') {
       const authed = await isAdminAuthorized(req, env);
-      return new Response(renderAdminHtml(!authed, !env.ADMIN_SECRET), {
-        headers: {
-          'content-type': 'text/html; charset=utf-8',
-          'x-robots-tag': 'noindex, nofollow',
+      const devNoSecret = !env.ADMIN_SECRET && !env.NOTIFY_EMAIL && !env.CF_ACCESS_TEAM_DOMAIN;
+      return new Response(
+        renderAdminHtml({
+          needsLogin: !authed,
+          devNoSecret,
+          maskedEmail: maskEmail(env.NOTIFY_EMAIL),
+          hasEmailLogin: Boolean(env.MAILER && env.NOTIFY_EMAIL),
+          hasTelegram: Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID),
+        }),
+        {
+          headers: {
+            'content-type': 'text/html; charset=utf-8',
+            'x-robots-tag': 'noindex, nofollow',
+          },
         },
-      });
+      );
     }
     if (url.pathname === '/api/admin/stats') {
       if (!(await isAdminAuthorized(req, env))) return json({ error: 'unauthorized' }, 401);
