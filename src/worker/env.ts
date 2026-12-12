@@ -28,4 +28,21 @@ export interface Env {
   ADMIN_EMAILS?: string;
   /** Signing key / optional Bearer token for /admin API. */
   ADMIN_SECRET?: string;
+
+  /**
+   * Optional OpenAI-compatible local LLM endpoint (e.g. https://llm.behitek.com/v1 or https://llm.behitek.com).
+   * If unset or unreachable, chat gracefully falls back to predefined routes + human chat.
+   */
+  LLM_BASE_URL?: string;
+  /** Optional Bearer API key for the local LLM server (sent as Authorization: Bearer <key>). */
+  LLM_API_KEY?: string;
+  /** Optional model name passed to /v1/chat/completions (defaults to "local"). */
+  LLM_MODEL?: string;
+  /** Optional Cloudflare Access Service Token headers if the LLM tunnel is protected by CF Access. */
+  LLM_CF_ACCESS_CLIENT_ID?: string;
+  LLM_CF_ACCESS_CLIENT_SECRET?: string;
+  /** Optional global daily cap for LLM calls (default: 120). */
+  LLM_DAILY_LIMIT?: string;
+  /** Optional per-request timeout in ms (default: 8000, max 15000). */
+  LLM_TIMEOUT_MS?: string;
 }

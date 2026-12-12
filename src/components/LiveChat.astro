@@ -45,19 +45,6 @@ const t = UI[lang].chat;
     </div>
   </div>
 
-  <!-- Optional Name & Contact Strip -->
-  <div class="cw-profile-bar" id="chatProfileBar">
-    <button type="button" class="cw-profile-toggle" id="chatProfileToggle" data-track="chat:toggle-profile">
-      <span id="chatProfileSummary">{t.profilePrompt}</span>
-      <span class="cw-profile-chev" id="chatProfileChev">+</span>
-    </button>
-    <form class="cw-profile-form" id="chatProfileForm" style="display:none;">
-      <input type="text" id="chatNameInput" maxlength="80" placeholder={t.namePlaceholder} autocomplete="name" />
-      <input type="text" id="chatContactInput" maxlength="120" placeholder={t.contactPlaceholder} autocomplete="email" />
-      <button type="submit" class="cw-profile-save" data-track="chat:save-profile">{t.saveProfile}</button>
-    </form>
-  </div>
-
   <div class="cw-body" id="chatBody">
     <div class="cw-day">{t.dayLabel}</div>
     <div class="bubble-row me">
@@ -65,13 +52,6 @@ const t = UI[lang].chat;
       <div>
         <div class="bubble">{t.greeting}</div>
       </div>
-    </div>
-    <div class="quick-replies" id="chatQuickReplies">
-      {t.quickReplies.map((qr) => (
-        <button type="button" class="qr-chip" data-qr={qr.text} data-track={`chat:qr:${qr.label}`}>
-          {qr.label}
-        </button>
-      ))}
     </div>
   </div>
 
@@ -87,6 +67,20 @@ const t = UI[lang].chat;
 
   <div class="cw-composer">
     <form class="cw-form" id="chatForm">
+      <button
+        type="button"
+        class="cw-menu-btn"
+        id="chatMenuBtn"
+        title={t.menuBtn}
+        aria-label={t.menuBtn}
+        data-track="chat:menu"
+      >
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="1"></circle>
+          <circle cx="12" cy="5" r="1"></circle>
+          <circle cx="12" cy="19" r="1"></circle>
+        </svg>
+      </button>
       <input
         class="cw-input"
         id="chatInput"
@@ -102,7 +96,7 @@ const t = UI[lang].chat;
         </svg>
       </button>
     </form>
-    <div class="cw-note">{t.footerNote}</div>
+    <div class="cw-note" id="chatFooterNote">{t.footerNote}</div>
   </div>
 </div>
 
@@ -176,8 +170,8 @@ const t = UI[lang].chat;
     right: 22px;
     bottom: 84px;
     z-index: 85;
-    width: min(384px, calc(100vw - 24px));
-    height: min(565px, calc(100vh - 112px));
+    width: min(392px, calc(100vw - 24px));
+    height: min(585px, calc(100vh - 112px));
     background: var(--bg-card);
     border: 1px solid var(--line-strong);
     border-radius: 20px;
@@ -251,60 +245,6 @@ const t = UI[lang].chat;
     background: rgba(255, 255, 255, 0.18);
   }
 
-  .cw-profile-bar {
-    background: var(--bg-card-2);
-    border-bottom: 1px solid var(--line);
-    padding: 7px 12px;
-  }
-  .cw-profile-toggle {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    font-size: 12px;
-    color: var(--ink-2);
-    text-align: left;
-  }
-  .cw-profile-toggle:hover {
-    color: var(--accent);
-  }
-  .cw-profile-chev {
-    font-family: var(--mono);
-    font-size: 13px;
-    color: var(--accent);
-    flex-shrink: 0;
-  }
-  .cw-profile-form {
-    margin-top: 8px;
-    display: grid;
-    grid-template-columns: 1fr 1fr auto;
-    gap: 6px;
-  }
-  .cw-profile-form input {
-    min-width: 0;
-    background: var(--bg);
-    color: var(--ink);
-    border: 1px solid var(--line-strong);
-    border-radius: 8px;
-    padding: 6px 9px;
-    font: inherit;
-    font-size: 12px;
-    outline: none;
-  }
-  .cw-profile-form input:focus {
-    border-color: var(--accent);
-  }
-  .cw-profile-save {
-    padding: 6px 10px;
-    border-radius: 8px;
-    background: var(--accent);
-    color: var(--accent-ink);
-    font-size: 12px;
-    font-weight: 600;
-    white-space: nowrap;
-  }
-
   .cw-body {
     flex: 1;
     overflow-y: auto;
@@ -324,9 +264,10 @@ const t = UI[lang].chat;
     display: flex;
     align-items: flex-end;
     gap: 8px;
-    max-width: 88%;
+    max-width: 89%;
   }
-  :global(.bubble-row.me) {
+  :global(.bubble-row.me),
+  :global(.bubble-row.bot) {
     align-self: flex-start;
   }
   :global(.bubble-row.guest) {
@@ -342,9 +283,21 @@ const t = UI[lang].chat;
     border: 1px solid var(--line-strong);
     flex-shrink: 0;
   }
+  :global(.mini-bot-av) {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, rgba(167, 139, 250, 0.25), rgba(45, 212, 191, 0.25));
+    border: 1px solid rgba(167, 139, 250, 0.55);
+    color: #c4b5fd;
+    display: grid;
+    place-items: center;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
   :global(.bubble) {
     padding: 10px 14px;
-    font-size: 13.8px;
+    font-size: 13.7px;
     line-height: 1.5;
     border-radius: 18px;
     word-break: break-word;
@@ -355,6 +308,12 @@ const t = UI[lang].chat;
     color: var(--ink);
     border-bottom-left-radius: 5px;
     border: 1px solid var(--line);
+  }
+  :global(.bubble-row.bot .bubble) {
+    background: var(--bg-card-2);
+    color: var(--ink);
+    border-bottom-left-radius: 5px;
+    border: 1px solid color-mix(in srgb, #a78bfa 38%, var(--line));
   }
   :global(.bubble-row.guest .bubble) {
     background: linear-gradient(135deg, #0284c7 0%, #0d9488 100%);
@@ -377,24 +336,58 @@ const t = UI[lang].chat;
     text-align: right;
   }
 
-  .quick-replies {
+  :global(.quick-replies) {
     display: flex;
     flex-wrap: wrap;
     gap: 7px;
-    margin: 4px 0 4px 34px;
+    margin: 2px 0 4px 34px;
   }
-  .qr-chip {
-    font-size: 12.5px;
+  :global(.qr-chip) {
+    font-size: 12.3px;
     padding: 6px 12px;
     border-radius: 999px;
     border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
     background: var(--bg-card);
     color: var(--accent);
     transition: all 0.15s;
+    text-align: left;
   }
-  .qr-chip:hover {
+  :global(.qr-chip:hover) {
     background: var(--accent);
     color: var(--accent-ink);
+  }
+  :global(.qr-chip.subtle) {
+    border-color: var(--line-strong);
+    color: var(--ink-2);
+  }
+  :global(.qr-chip.subtle:hover) {
+    border-color: var(--accent);
+    background: var(--bg-card-2);
+    color: var(--ink);
+  }
+
+  :global(.typing-dots) {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 2px;
+  }
+  :global(.typing-dots span) {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--ink-3);
+    animation: chatBounce 1.1s infinite ease-in-out;
+  }
+  :global(.typing-dots span:nth-child(2)) {
+    animation-delay: 0.16s;
+  }
+  :global(.typing-dots span:nth-child(3)) {
+    animation-delay: 0.32s;
+  }
+  @keyframes chatBounce {
+    0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+    40% { transform: translateY(-4px); opacity: 1; }
   }
 
   .ts-pill {
@@ -429,17 +422,34 @@ const t = UI[lang].chat;
   .cw-form {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
+  }
+  .cw-menu-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    color: var(--ink-2);
+    border: 1px solid var(--line);
+    background: var(--bg);
+    transition: border-color 0.15s, color 0.15s;
+  }
+  .cw-menu-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
   }
   .cw-input {
     flex: 1;
+    min-width: 0;
     background: var(--bg);
     color: var(--ink);
     border: 1px solid var(--line-strong);
     border-radius: 999px;
-    padding: 10px 15px;
+    padding: 10px 14px;
     font: inherit;
-    font-size: 13.8px;
+    font-size: 13.7px;
     outline: none;
     transition: border-color 0.15s;
   }
@@ -447,8 +457,8 @@ const t = UI[lang].chat;
     border-color: var(--accent);
   }
   .cw-send {
-    width: 40px;
-    height: 40px;
+    width: 39px;
+    height: 39px;
     border-radius: 50%;
     flex-shrink: 0;
     background: linear-gradient(135deg, #0284c7 0%, #0d9488 100%);
@@ -502,21 +512,15 @@ const t = UI[lang].chat;
     const win = document.getElementById('chatWindow');
     const body = document.getElementById('chatBody');
     const input = document.getElementById('chatInput');
-    const sendBtn = document.getElementById('chatSendBtn');
     const form = document.getElementById('chatForm');
     const unread = document.getElementById('chatUnread');
     const statusText = document.getElementById('chatStatusText');
+    const footerNote = document.getElementById('chatFooterNote');
+    const menuBtn = document.getElementById('chatMenuBtn');
     const tsPill = document.getElementById('chatTsPill');
     const tsMount = document.getElementById('chatTurnstileMount');
     const tsLabel = document.getElementById('chatTsLabel');
     const tsFallback = document.getElementById('chatTsFallback');
-    const quickReplies = document.getElementById('chatQuickReplies');
-    const profileToggle = document.getElementById('chatProfileToggle');
-    const profileSummary = document.getElementById('chatProfileSummary');
-    const profileChev = document.getElementById('chatProfileChev');
-    const profileForm = document.getElementById('chatProfileForm');
-    const nameInput = document.getElementById('chatNameInput');
-    const contactInput = document.getElementById('chatContactInput');
     if (!win || !body || !input || !form) return;
 
     let profile = { name: '', contact: '' };
@@ -528,48 +532,23 @@ const t = UI[lang].chat;
       };
     } catch {}
 
-    const syncProfileUI = () => {
-      if (nameInput) nameInput.value = profile.name;
-      if (contactInput) contactInput.value = profile.contact;
-      if (profileSummary) {
-        if (profile.name || profile.contact) {
-          const parts = [profile.name, profile.contact].filter(Boolean).join(' · ');
-          profileSummary.textContent = `${i18nChat.profileSavedPrefix} ${parts}`;
-        } else {
-          profileSummary.textContent = i18nChat.profilePrompt;
-        }
-      }
-    };
-    syncProfileUI();
-
-    profileToggle?.addEventListener('click', () => {
-      if (!profileForm) return;
-      const open = profileForm.style.display === 'none';
-      profileForm.style.display = open ? 'grid' : 'none';
-      if (profileChev) profileChev.textContent = open ? '−' : '+';
-      if (open) nameInput?.focus();
-    });
-
-    const pushProfileToSocket = () => {
-      if (!ws || ws.readyState !== WebSocket.OPEN) return;
-      if (!profile.name && !profile.contact) return;
-      ws.send(JSON.stringify({ type: 'profile', name: profile.name, contact: profile.contact }));
-    };
-
-    profileForm?.addEventListener('submit', (e) => {
-      e.preventDefault();
-      profile = {
-        name: (nameInput?.value || '').trim().slice(0, 80),
-        contact: (contactInput?.value || '').trim().slice(0, 120),
-      };
+    const saveProfileLocal = () => {
       try {
         localStorage.setItem('bh_chat_profile', JSON.stringify(profile));
       } catch {}
-      syncProfileUI();
-      profileForm.style.display = 'none';
-      if (profileChev) profileChev.textContent = '+';
-      pushProfileToSocket();
-    });
+      updateFooterSummary();
+    };
+
+    const updateFooterSummary = () => {
+      if (!footerNote) return;
+      if (profile.name || profile.contact) {
+        const parts = [profile.name, profile.contact].filter(Boolean).join(' · ');
+        footerNote.textContent = `👤 ${parts}`;
+      } else {
+        footerNote.textContent = i18nChat.footerNote;
+      }
+    };
+    updateFooterSummary();
 
     const randCid = () => {
       const b = new Uint8Array(16);
@@ -594,12 +573,17 @@ const t = UI[lang].chat;
     } catch {}
 
     let ws = null;
-    let connected = false;
     let verified = Boolean(sig);
     let pendingMessage = '';
+    let pendingProfileSync = false;
+    let activeRoute = '';
+    let collectStep = ''; // '' | 'name' | 'contact'
+    let tempName = '';
     let seenIds = new Set();
     let unreadCount = 0;
     let tsLoaded = false;
+    let typingRow = null;
+    let offeredContactAfterMsg = false;
 
     const fmtTime = (ts) =>
       new Date(ts || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -608,14 +592,62 @@ const t = UI[lang].chat;
       body.scrollTop = body.scrollHeight;
     };
 
-    const appendBubble = (who, text, ts, id) => {
+    const removeActiveChips = () => {
+      body.querySelectorAll('.quick-replies').forEach((el) => el.remove());
+    };
+
+    const setTyping = (active) => {
+      if (active) {
+        if (typingRow) return;
+        const row = document.createElement('div');
+        row.className = 'bubble-row bot';
+        row.innerHTML =
+          '<span class="mini-bot-av" aria-hidden="true">✦</span>' +
+          '<div><div class="bubble"><span class="typing-dots"><span></span><span></span><span></span></span></div>' +
+          '<div class="msg-meta">' + i18nChat.typingLabel + '</div></div>';
+        typingRow = row;
+        body.appendChild(row);
+        scrollBottom();
+      } else if (typingRow) {
+        typingRow.remove();
+        typingRow = null;
+      }
+    };
+
+    const appendChips = (chips) => {
+      removeActiveChips();
+      if (!chips || !chips.length) return;
+      const box = document.createElement('div');
+      box.className = 'quick-replies';
+      for (const ch of chips) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'qr-chip' + (ch.subtle ? ' subtle' : '');
+        btn.textContent = ch.label;
+        btn.onclick = () => ch.onClick();
+        box.appendChild(btn);
+      }
+      body.appendChild(box);
+      scrollBottom();
+    };
+
+    const appendBubble = (who, text, ts, id, localOnly = false) => {
       if (id && seenIds.has(id)) return;
       if (id) seenIds.add(id);
-      if (quickReplies) quickReplies.remove();
+      if (typingRow) setTyping(false);
+      removeActiveChips();
 
       const row = document.createElement('div');
-      row.className = `bubble-row ${who === 'v' ? 'guest' : who === 'err' ? 'me err' : 'me'}`;
-      if (who !== 'v') {
+      const cls = who === 'v' ? 'guest' : who === 'err' ? 'me err' : who === 'b' ? 'bot' : 'me';
+      row.className = `bubble-row ${cls}`;
+
+      if (who === 'b') {
+        const av = document.createElement('span');
+        av.className = 'mini-bot-av';
+        av.setAttribute('aria-hidden', 'true');
+        av.textContent = '✦';
+        row.appendChild(av);
+      } else if (who !== 'v') {
         const img = document.createElement('img');
         img.className = 'mini-av';
         img.src = avatarSrc;
@@ -624,6 +656,7 @@ const t = UI[lang].chat;
         img.height = 26;
         row.appendChild(img);
       }
+
       const wrap = document.createElement('div');
       const bub = document.createElement('div');
       bub.className = 'bubble';
@@ -633,13 +666,172 @@ const t = UI[lang].chat;
       if (who !== 'err') {
         const meta = document.createElement('div');
         meta.className = 'msg-meta';
-        meta.textContent = who === 'v' ? `${fmtTime(ts)} · ${i18nChat.delivered}` : fmtTime(ts);
+        if (who === 'v') {
+          meta.textContent = localOnly ? fmtTime(ts) : `${fmtTime(ts)} · ${i18nChat.delivered}`;
+        } else if (who === 'b') {
+          meta.textContent = `${i18nChat.aiBadge} · ${fmtTime(ts)}`;
+        } else {
+          meta.textContent = `${i18nChat.hieuBadge} · ${fmtTime(ts)}`;
+        }
         wrap.appendChild(meta);
       }
       row.appendChild(wrap);
       body.appendChild(row);
       scrollBottom();
     };
+
+    const setCollectStep = (step) => {
+      collectStep = step;
+      if (step === 'name') {
+        input.placeholder = i18nChat.placeholderName;
+      } else if (step === 'contact') {
+        input.placeholder = i18nChat.placeholderContact;
+      } else {
+        input.placeholder = i18nChat.placeholderReady;
+      }
+      input.focus();
+    };
+
+    const pushProfileToSocket = () => {
+      if (!profile.name && !profile.contact) return;
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        pendingProfileSync = true;
+        if (verified) connectWs();
+        return;
+      }
+      pendingProfileSync = false;
+      ws.send(JSON.stringify({ type: 'profile', name: profile.name, contact: profile.contact }));
+    };
+
+    const pushRouteToSocket = (routeId) => {
+      activeRoute = routeId;
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'route', route: routeId }));
+      }
+    };
+
+    const startContactFlow = () => {
+      pushRouteToSocket('contact');
+      setCollectStep('name');
+      tempName = profile.name || '';
+      appendBubble('b', i18nChat.contactAskName, Date.now(), null, true);
+      appendChips([
+        {
+          label: i18nChat.skipLabel,
+          subtle: true,
+          onClick: () => handleContactInput(''),
+        },
+      ]);
+      window.__behitekTrack && window.__behitekTrack('chat_route', 'contact');
+    };
+
+    const handleContactInput = (rawText) => {
+      const val = rawText.trim();
+      if (collectStep === 'name') {
+        if (val) {
+          tempName = val.slice(0, 80);
+          appendBubble('v', tempName, Date.now(), null, true);
+        } else {
+          appendBubble('v', i18nChat.skipLabel, Date.now(), null, true);
+        }
+        setCollectStep('contact');
+        const namePart = tempName ? ` ${tempName}` : '';
+        appendBubble('b', i18nChat.contactAskInfo.replace('{namePart}', namePart), Date.now(), null, true);
+        appendChips([
+          {
+            label: i18nChat.skipLabel,
+            subtle: true,
+            onClick: () => handleContactInput(''),
+          },
+        ]);
+        return;
+      }
+
+      if (collectStep === 'contact') {
+        const contactVal = val.slice(0, 120);
+        appendBubble('v', contactVal || i18nChat.skipLabel, Date.now(), null, true);
+        setCollectStep('');
+
+        if (tempName) profile.name = tempName;
+        if (contactVal) profile.contact = contactVal;
+        saveProfileLocal();
+
+        if (profile.name || profile.contact) {
+          pushProfileToSocket();
+          const summary = [profile.name, profile.contact].filter(Boolean).join(' · ');
+          appendBubble('b', i18nChat.contactSaved.replace('{summary}', summary), Date.now(), null, true);
+          window.__behitekTrack && window.__behitekTrack('chat_contact_saved', 'chat_flow');
+        } else {
+          appendBubble('b', i18nChat.contactSkippedAll, Date.now(), null, true);
+        }
+        appendChips([
+          { label: i18nChat.talkHumanChip, onClick: () => selectRoute('human') },
+          { label: i18nChat.backTopicsChip, subtle: true, onClick: () => showMainRoutes() },
+        ]);
+      }
+    };
+
+    const showAiSubTopics = () => {
+      const chips = i18nChat.aiSubTopics.map((sub) => ({
+        label: sub.label,
+        onClick: () => {
+          appendBubble('v', sub.label, Date.now(), null, true);
+          appendBubble('b', sub.reply, Date.now(), null, true);
+          appendChips([
+            ...(!profile.contact ? [{ label: i18nChat.shareContactChip, onClick: startContactFlow }] : []),
+            { label: i18nChat.talkHumanChip, onClick: () => selectRoute('human') },
+            { label: i18nChat.backTopicsChip, subtle: true, onClick: showMainRoutes },
+          ]);
+        },
+      }));
+      chips.push({ label: i18nChat.talkHumanChip, subtle: true, onClick: () => selectRoute('human') });
+      appendChips(chips);
+    };
+
+    const selectRoute = (routeId) => {
+      const route = i18nChat.routes.find((r) => r.id === routeId);
+      if (!route) return;
+      window.__behitekTrack && window.__behitekTrack('chat_route', routeId);
+
+      if (routeId === 'contact') {
+        appendBubble('v', route.label, Date.now(), null, true);
+        startContactFlow();
+        return;
+      }
+
+      pushRouteToSocket(routeId);
+      appendBubble('v', route.label, Date.now(), null, true);
+      if (route.reply) {
+        appendBubble('b', route.reply, Date.now(), null, true);
+      }
+
+      if (routeId === 'ask_ai') {
+        showAiSubTopics();
+      } else if (routeId === 'interview' || routeId === 'consulting') {
+        const follow = [];
+        if (!profile.contact) follow.push({ label: i18nChat.shareContactChip, onClick: startContactFlow });
+        follow.push({ label: i18nChat.talkHumanChip, subtle: true, onClick: () => selectRoute('human') });
+        appendChips(follow);
+      } else if (routeId === 'human') {
+        if (!profile.contact) {
+          appendChips([{ label: i18nChat.shareContactChip, subtle: true, onClick: startContactFlow }]);
+        }
+      }
+      input.focus();
+    };
+
+    const showMainRoutes = () => {
+      setCollectStep('');
+      appendChips(
+        i18nChat.routes.map((r) => ({
+          label: r.label,
+          onClick: () => selectRoute(r.id),
+        })),
+      );
+    };
+
+    // Render initial smart routes immediately below the greeting
+    showMainRoutes();
 
     const connectWs = () => {
       if (!sig || (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING))) return;
@@ -649,9 +841,9 @@ const t = UI[lang].chat;
       ws = new WebSocket(url);
 
       ws.addEventListener('open', () => {
-        connected = true;
         if (statusText) statusText.textContent = `● ${i18nChat.status}`;
-        pushProfileToSocket();
+        if (activeRoute) ws.send(JSON.stringify({ type: 'route', route: activeRoute }));
+        if (pendingProfileSync || profile.name || profile.contact) pushProfileToSocket();
         if (pendingMessage) {
           const msg = pendingMessage;
           pendingMessage = '';
@@ -667,17 +859,40 @@ const t = UI[lang].chat;
           return;
         }
         if (data.type === 'hist' && Array.isArray(data.items)) {
+          if (data.meta) {
+            if (data.meta.name && !profile.name) profile.name = data.meta.name;
+            if (data.meta.contact && !profile.contact) profile.contact = data.meta.contact;
+            if (data.meta.route && !activeRoute) activeRoute = data.meta.route;
+            saveProfileLocal();
+          }
           for (const item of data.items) {
             appendBubble(item.who, item.body, item.ts, item.id);
           }
+        } else if (data.type === 'typing') {
+          setTyping(Boolean(data.active));
         } else if (data.type === 'msg') {
           appendBubble(data.who, data.body, data.ts, data.id);
-          if (data.who === 'a' && !win.classList.contains('open')) {
+          if ((data.who === 'a' || data.who === 'b') && !win.classList.contains('open')) {
             unreadCount++;
             if (unread) {
               unread.textContent = String(unreadCount);
               unread.style.display = 'grid';
             }
+          }
+          // Offer one-tap contact share after visitor's first live message if no contact yet
+          if (data.who === 'v' && !profile.contact && !offeredContactAfterMsg) {
+            offeredContactAfterMsg = true;
+            setTimeout(() => {
+              if (!typingRow && !collectStep && !profile.contact) {
+                appendChips([{ label: i18nChat.shareContactChip, subtle: true, onClick: startContactFlow }]);
+              }
+            }, 1400);
+          }
+          // After an AI reply, always give a one-tap option to message Hieu directly
+          if (data.who === 'b') {
+            const follow = [{ label: i18nChat.talkHumanChip, subtle: true, onClick: () => selectRoute('human') }];
+            if (!profile.contact) follow.unshift({ label: i18nChat.shareContactChip, onClick: startContactFlow });
+            appendChips(follow);
           }
         } else if (data.type === 'err' && data.text) {
           appendBubble('err', data.text, Date.now());
@@ -685,7 +900,7 @@ const t = UI[lang].chat;
       });
 
       ws.addEventListener('close', () => {
-        connected = false;
+        setTyping(false);
         if (verified && win.classList.contains('open')) {
           if (statusText) statusText.textContent = `○ ${i18nChat.reconnecting}`;
           setTimeout(connectWs, 2500);
@@ -735,7 +950,6 @@ const t = UI[lang].chat;
         /^100\.\d+\.\d+\.\d+$/.test(location.hostname);
 
       if (isLocalHost) {
-        // Local/Tailscale preview: server auto-accepts when TURNSTILE_SECRET is unset
         if (tsFallback) {
           tsFallback.style.display = 'inline-block';
           tsFallback.onclick = () => completeVerify('local-dev-token');
@@ -784,6 +998,7 @@ const t = UI[lang].chat;
           page: location.pathname,
           name: profile.name,
           contact: profile.contact,
+          route: activeRoute,
         }),
       );
       window.__behitekTrack && window.__behitekTrack('chat_send', location.pathname);
@@ -812,18 +1027,8 @@ const t = UI[lang].chat;
     document.getElementById('chatMinBtn')?.addEventListener('click', closeChat);
     document.getElementById('chatCloseBtn')?.addEventListener('click', closeChat);
 
-    quickReplies?.addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-qr]');
-      if (!btn) return;
-      const text = btn.getAttribute('data-qr') || '';
-      if (!text) return;
-      if (verified) {
-        transmit(text);
-      } else {
-        input.value = text;
-        showTurnstile();
-        input.focus();
-      }
+    menuBtn?.addEventListener('click', () => {
+      showMainRoutes();
     });
 
     form.addEventListener('submit', (e) => {
@@ -831,6 +1036,10 @@ const t = UI[lang].chat;
       const text = input.value.trim();
       if (!text) return;
       input.value = '';
+      if (collectStep) {
+        handleContactInput(text);
+        return;
+      }
       transmit(text);
     });
 
@@ -838,7 +1047,6 @@ const t = UI[lang].chat;
       setTimeout(openChat, 250);
     }
     if (verified) {
-      // Silently resume existing session in background so replies show unread badge
       setTimeout(connectWs, 1200);
     }
   })();

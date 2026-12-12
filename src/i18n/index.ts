@@ -106,29 +106,80 @@ export const UI = {
     chat: {
       launcher: 'Chat with Hieu',
       title: 'Hieu Nguyen',
-      status: 'Active · Anonymous or leave contact',
-      dayLabel: 'Direct via Telegram · No signup needed',
+      status: 'Active · Smart guide & live replies',
+      dayLabel: 'Anonymous by default · No signup needed',
       greeting:
-        'Hi there! 👋 I’m Hieu. Feel free to message me anonymously (or leave your name and email/phone above if you want a follow-up) about interviews, AI architecture, or any post here.',
-      profilePrompt: 'Add name & email/phone (optional)',
-      profileSavedPrefix: '👤',
-      namePlaceholder: 'Your name (optional)',
-      contactPlaceholder: 'Email or phone (optional)',
-      saveProfile: 'Save',
-      quickReplies: [
-        { label: '💼 Discuss an interview', text: 'Hi Hieu! I would like to discuss an interview or role.' },
-        { label: '🤖 AI architecture question', text: 'Hi! I have a question about your RAG / Agentic AI experience.' },
-        { label: '👋 Just saying hi', text: 'Hi Hieu, just saying hi! Enjoyed reading your blog.' },
-      ],
-      turnstilePrompt: 'Verify you are human (Cloudflare Turnstile)',
-      turnstileReady: 'Verified · Ready to chat',
+        'Hi there! 👋 I’m Hieu’s chat desk. Pick a topic below, leave your name & contact right in chat, or just type your message directly.',
+      menuBtn: 'Topics & contact',
+      aiBadge: 'AI Assistant',
+      hieuBadge: 'Hieu',
+      typingLabel: 'Assistant is typing…',
+      turnstilePrompt: 'Quick check: verify you are human',
+      turnstileReady: 'Verified · Connected',
       turnstileErr: 'Verification failed. Please retry or email hello@behitek.com.',
-      placeholderLocked: 'Complete verification above to chat…',
-      placeholderReady: 'Message Hieu…',
-      footerNote: 'Anonymous by default · Replies stream live from Telegram',
+      placeholderReady: 'Write a message…',
+      placeholderName: 'Type your name (or tap Skip)…',
+      placeholderContact: 'Type your email, phone, or Zalo (or tap Skip)…',
+      footerNote: 'Anonymous by default · Hieu reads & replies live',
       sent: 'Sent',
       delivered: 'Delivered',
       reconnecting: 'Reconnecting…',
+      skipLabel: 'Skip',
+      shareContactChip: '👤 Leave name / email / phone',
+      talkHumanChip: '💬 Message Hieu directly',
+      backTopicsChip: '↩ Show topics',
+      contactAskName: 'Happy to save your info so Hieu can follow up! First, what is your name? (Or tap Skip to stay anonymous)',
+      contactAskInfo: 'Got it{namePart}! What is the best email, phone, or Zalo to reach you?',
+      contactSaved: 'Saved ({summary})! Hieu will see this attached to our chat. What would you like to discuss?',
+      contactSkippedAll: 'No problem, staying anonymous! Go ahead and type your message whenever you are ready.',
+      routes: [
+        {
+          id: 'interview',
+          label: '💼 Interview / Role',
+          reply:
+            'Awesome! Hieu is an AI Engineering Leader (8+ yrs in production NLP, Speech, RAG, and Agentic AI, based in Hanoi and open to strong remote/local teams). Feel free to share the role or JD here, or leave your contact so Hieu can follow up directly.',
+        },
+        {
+          id: 'ask_ai',
+          label: '🤖 Ask about Hieu & AI',
+          reply:
+            'Ask anything about Hieu’s experience (VMO Holdings, Zalo/VNG, JAIST MSc, Luyện Code, RAG, or Agentic AI)! Pick a quick topic or type your question below.',
+        },
+        {
+          id: 'consulting',
+          label: '📐 Architecture / Consulting',
+          reply:
+            'Happy to discuss production RAG, Document Intelligence, AI agents, evaluation, or scaling trade-offs. Tell me briefly about what you are building!',
+        },
+        {
+          id: 'contact',
+          label: '👤 Leave my name / email',
+          reply: '',
+        },
+        {
+          id: 'human',
+          label: '💬 Chat directly with Hieu',
+          reply:
+            'Switched to direct mode! Any message you send goes straight to Hieu’s live inbox and Telegram.',
+        },
+      ],
+      aiSubTopics: [
+        {
+          label: 'RAG & Doc AI',
+          reply:
+            'Hieu leads enterprise RAG & Document Intelligence pipelines: layout-aware OCR/chunking, hybrid Dense + BM25 retrieval, grounded citations, and automated evaluation harnesses. Want to walk through a specific architecture problem?',
+        },
+        {
+          label: 'Agentic AI & Guardrails',
+          reply:
+            'Hieu builds tool-calling agents and multi-step workflows with deterministic code around critical steps, async job queues, and adversarial guardrail testing (e.g. 0/200 leaks on LCOJ AI Tutor).',
+        },
+        {
+          label: 'Credentials & Public Proof',
+          reply:
+            'Highlights: MSc at JAIST (Japan, Monbukagakusho Honors), solo creator of Luyện Code (34,000+ accounts), 1st Prize ALQAC 2022 + IEEE paper, AI4VN Champion, VLSP #2, and ACM/ICPC National #2.',
+        },
+      ],
     },
     footer: {
       built: 'Built with Astro + Cloudflare Workers Free Plan · Fast, zero-bloat, first-party analytics.',
@@ -217,29 +268,80 @@ export const UI = {
     chat: {
       launcher: 'Nhắn cho Hiếu',
       title: 'Hiếu Nguyễn',
-      status: 'Đang hoạt động · Ẩn danh hoặc để lại liên hệ',
-      dayLabel: 'Kết nối trực tiếp Telegram · Không cần đăng nhập',
+      status: 'Đang hoạt động · Gợi ý nhanh & trả lời trực tiếp',
+      dayLabel: 'Mặc định ẩn danh · Không cần đăng nhập',
       greeting:
-        'Chào bạn! 👋 Mình là Hiếu. Bạn có thể nhắn ẩn danh (hoặc để lại tên và email/SĐT ở trên nếu muốn mình liên hệ lại) về phỏng vấn, kiến trúc AI hoặc bài viết trên blog nhé.',
-      profilePrompt: 'Để lại tên & email/SĐT (không bắt buộc)',
-      profileSavedPrefix: '👤',
-      namePlaceholder: 'Tên bạn (tuỳ chọn)',
-      contactPlaceholder: 'Email hoặc SĐT (tuỳ chọn)',
-      saveProfile: 'Lưu',
-      quickReplies: [
-        { label: '💼 Trao đổi phỏng vấn / vị trí', text: 'Chào Hiếu, mình muốn trao đổi về cơ hội phỏng vấn / hợp tác.' },
-        { label: '🤖 Hỏi về kiến trúc AI / RAG', text: 'Chào Hiếu, mình muốn hỏi thêm về kinh nghiệm làm RAG / Agentic AI.' },
-        { label: '👋 Chỉ gửi lời chào', text: 'Chào Hiếu, mình đọc blog của bạn rất hay!' },
-      ],
-      turnstilePrompt: 'Xác minh không phải bot (Cloudflare Turnstile)',
-      turnstileReady: 'Đã xác minh · Sẵn sàng nhắn tin',
+        'Chào bạn! 👋 Chọn nhanh chủ đề bên dưới, để lại tên & liên hệ ngay trong khung chat, hoặc nhắn trực tiếp cho Hiếu nhé.',
+      menuBtn: 'Chủ đề & liên hệ',
+      aiBadge: 'Trợ lý AI',
+      hieuBadge: 'Hiếu',
+      typingLabel: 'Trợ lý đang trả lời…',
+      turnstilePrompt: 'Xác minh nhanh bạn không phải bot',
+      turnstileReady: 'Đã xác minh · Đã kết nối',
       turnstileErr: 'Không xác minh được. Hãy thử lại hoặc gửi email hello@behitek.com.',
-      placeholderLocked: 'Hoàn tất xác minh ở trên để nhắn tin…',
-      placeholderReady: 'Nhắn cho Hiếu…',
-      footerNote: 'Mặc định ẩn danh · Tin nhắn trả lời realtime từ Telegram',
+      placeholderReady: 'Nhập tin nhắn…',
+      placeholderName: 'Nhập tên của bạn (hoặc bấm Bỏ qua)…',
+      placeholderContact: 'Nhập email, SĐT hoặc Zalo (hoặc bấm Bỏ qua)…',
+      footerNote: 'Mặc định ẩn danh · Hiếu đọc & trả lời trực tiếp',
       sent: 'Đã gửi',
       delivered: 'Đã chuyển',
       reconnecting: 'Đang kết nối lại…',
+      skipLabel: 'Bỏ qua',
+      shareContactChip: '👤 Để lại tên / email / SĐT',
+      talkHumanChip: '💬 Nhắn trực tiếp cho Hiếu',
+      backTopicsChip: '↩ Xem các chủ đề',
+      contactAskName: 'Rất sẵn lòng lưu liên hệ để Hiếu phản hồi bạn! Trước tiên, bạn tên gì nhỉ? (Hoặc bấm Bỏ qua để giữ ẩn danh)',
+      contactAskInfo: 'Cảm ơn{namePart}! Email, SĐT hoặc Zalo nào tiện để Hiếu liên hệ lại nhất?',
+      contactSaved: 'Đã lưu ({summary})! Hiếu sẽ thấy thông tin này trong cuộc trò chuyện. Bạn muốn trao đổi về nội dung gì?',
+      contactSkippedAll: 'Không sao, bạn cứ giữ ẩn danh nhé! Cứ nhập tin nhắn bất cứ lúc nào bạn muốn.',
+      routes: [
+        {
+          id: 'interview',
+          label: '💼 Phỏng vấn / Tuyển dụng',
+          reply:
+            'Rất vui được trao đổi! Hiếu hiện là AI Engineering Leader (8+ năm đưa NLP, Speech, RAG và Agentic AI vào production, tại Hà Nội). Bạn có thể chia sẻ vị trí / JD ngay đây, hoặc để lại liên hệ để Hiếu chủ động phản hồi nhé.',
+        },
+        {
+          id: 'ask_ai',
+          label: '🤖 Hỏi về Hiếu & AI',
+          reply:
+            'Bạn muốn tìm hiểu gì về kinh nghiệm của Hiếu (VMO Holdings, Zalo/VNG, Thạc sĩ JAIST, Luyện Code, RAG hay Agentic AI)? Chọn nhanh hoặc gõ câu hỏi bên dưới nhé.',
+        },
+        {
+          id: 'consulting',
+          label: '📐 Tư vấn kiến trúc AI',
+          reply:
+            'Rất vui trao đổi về hệ thống RAG, Document Intelligence, AI Agents, đánh giá mô hình hay tối ưu triển khai. Bạn kể ngắn gọn bài toán của mình nhé!',
+        },
+        {
+          id: 'contact',
+          label: '👤 Để lại tên / email / SĐT',
+          reply: '',
+        },
+        {
+          id: 'human',
+          label: '💬 Nhắn trực tiếp cho Hiếu',
+          reply:
+            'Đã chuyển sang chế độ nhắn trực tiếp! Tin nhắn của bạn sẽ gửi thẳng tới hộp thư live và Telegram của Hiếu.',
+        },
+      ],
+      aiSubTopics: [
+        {
+          label: 'RAG & Xử lý Tài liệu',
+          reply:
+            'Hiếu dẫn dắt các hệ thống RAG & Document Intelligence doanh nghiệp: OCR, phân đoạn theo bố cục, truy vấn lai Dense + BM25, trích dẫn nguồn và bộ đánh giá tự động.',
+        },
+        {
+          label: 'Agentic AI & Guardrails',
+          reply:
+            'Hiếu xây dựng AI Agents gọi công cụ nhiều bước với luồng kiểm soát xác định, hàng đợi bất đồng bộ và kiểm thử đối kháng guardrails (0/200 ca lộ lời giải trên LCOJ AI Tutor).',
+        },
+        {
+          label: 'Học vấn & Thành tích',
+          reply:
+            'Điểm nổi bật: Thạc sĩ JAIST (Nhật Bản, học bổng Monbukagakusho), sáng lập Luyện Code (34.000+ tài khoản), Giải Nhất ALQAC 2022 + bài báo IEEE, Quán quân AI4VN, Giải Nhì VLSP & ACM/ICPC Quốc gia.',
+        },
+      ],
     },
     footer: {
       built: 'Xây dựng với Astro + Cloudflare Workers gói Miễn phí · Tốc độ tối đa.',

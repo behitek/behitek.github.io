@@ -10,6 +10,7 @@ import {
   sendAdminLoginEmail,
   sha256Hex,
 } from './worker/auth';
+import { getLlmDailyLimit, isLlmConfigured, testLocalLlm } from './worker/llm';
 
 export { ChatRoom } from './worker/chat-room';
 export { AnalyticsStore } from './worker/analytics';
@@ -421,6 +422,120 @@ export default {
       const vid = url.searchParams.get('vid') || '';
       const analytics = env.ANALYTICS.get(env.ANALYTICS.idFromName('global'));
       return analytics.fetch(`https://analytics/visitor?vid=${encodeURIComponent(vid)}`);
+    }
+
+    // Admin Live Chat Management & Optional Local LLM Controls
+    if (url.pathname === '/api/admin/chats') {
+      if (!(await isAdminAuthorized(req, env))) return json({ error: 'unauthorized' }, 401);
+      const analytics = env.ANALYTICS.get(env.ANALYTICS.idFromName('global'));
+      const res = await analytics.fetch('https://analytics/chat-index/list');
+      const data = await res.json<{
+        threads: unknown[];
+        totalUnread: number;
+        llm: { enabled: boolean; usedToday: number; cooldownUntil: number; failCount: number };
+      }>();
+      return json({
+        ...data,
+        llm: {
+          ...data.llm,
+          configured: isLlmConfigured(env),
+          dailyLimit: getLlmDailyLimit(env),
+          model: env.LLM_MODEL || 'local',
+        },
+      });
+    }
+
+    if (url.pathname === '/api/admin/chat') {
+      if (!(await isAdminAuthorized(req, env))) return json({ error: 'unauthorized' }, 401);
+      const cid = url.searchParams.get('cid') || '';
+      if (!CID_RE.test(cid)) return json({ error: 'Invalid chat id' }, 400);
+      const stub = env.CHAT.get(env.CHAT.idFromName(cid));
+      const stateRes = await stub.fetch('https://chat/state', { headers: { 'x-chat-id': cid } });
+      const state = await stateRes.json<{
+        cid: string;
+        meta: Record<string, string>;
+        online: number;
+        messages: unknown[];
+      }>();
+      const analytics = env.ANALYTICS.get(env.ANALYTICS.idFromName('global'));
+      ctx.waitUntil(
+        analytics.fetch('https://analytics/chat-index/read', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ cid }),
+        }),
+      );
+      return json(state);
+    }
+
+    if (url.pathname === '/api/admin/chat/reply' && req.method === 'POST') {
+      if (!(await isAdminAuthorized(req, env))) return json({ error: 'unauthorized' }, 401);
+      if (!sameOrigin(req)) return json({ error: 'Forbidden origin' }, 403);
+      const body = await req.json<{ cid?: string; text?: string }>().catch(() => null);
+      const cid = String(body?.cid || '').trim();
+      const text = String(body?.text || '').trim();
+      if (!CID_RE.test(cid) || !text) return json({ error: 'Invalid cid or text' }, 400);
+      const stub = env.CHAT.get(env.CHAT.idFromName(cid));
+      const r = await stub.fetch('https://chat/admin', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-chat-id': cid },
+        body: JSON.stringify({ text, mirrorTelegram: true }),
+      });
+      return new Response(r.body, {
+        status: r.status,
+        headers: { 'content-type': 'application/json; charset=utf-8', 'x-robots-tag': 'noindex' },
+      });
+    }
+
+    if (url.pathname === '/api/admin/chat/control' && req.method === 'POST') {
+      if (!(await isAdminAuthorized(req, env))) return json({ error: 'unauthorized' }, 401);
+      if (!sameOrigin(req)) return json({ error: 'Forbidden origin' }, 403);
+      const body = await req.json<{ cid?: string; status?: string; aiPaused?: boolean; remove?: boolean }>().catch(() => null);
+      const cid = String(body?.cid || '').trim();
+      if (!CID_RE.test(cid)) return json({ error: 'Invalid chat id' }, 400);
+      const stub = env.CHAT.get(env.CHAT.idFromName(cid));
+      const analytics = env.ANALYTICS.get(env.ANALYTICS.idFromName('global'));
+      await Promise.all([
+        stub.fetch('https://chat/control', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-chat-id': cid },
+          body: JSON.stringify({
+            aiPaused: body?.aiPaused,
+            status: body?.status,
+            clear: Boolean(body?.remove),
+          }),
+        }),
+        analytics.fetch('https://analytics/chat-index/control', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            cid,
+            status: body?.status,
+            aiPaused: body?.aiPaused,
+            remove: Boolean(body?.remove),
+          }),
+        }),
+      ]);
+      return json({ ok: true });
+    }
+
+    if (url.pathname === '/api/admin/llm-config' && req.method === 'POST') {
+      if (!(await isAdminAuthorized(req, env))) return json({ error: 'unauthorized' }, 401);
+      if (!sameOrigin(req)) return json({ error: 'Forbidden origin' }, 403);
+      const body = await req.json<{ enabled?: boolean }>().catch(() => null);
+      const analytics = env.ANALYTICS.get(env.ANALYTICS.idFromName('global'));
+      return analytics.fetch('https://analytics/llm/config', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ enabled: Boolean(body?.enabled) }),
+      });
+    }
+
+    if (url.pathname === '/api/admin/llm-test' && req.method === 'POST') {
+      if (!(await isAdminAuthorized(req, env))) return json({ error: 'unauthorized' }, 401);
+      if (!sameOrigin(req)) return json({ error: 'Forbidden origin' }, 403);
+      const res = await testLocalLlm(env);
+      return json(res);
     }
 
     if (url.pathname.startsWith('/api/')) return json({ error: 'Not found' }, 404);
