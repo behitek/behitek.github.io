@@ -464,11 +464,14 @@ img {
   line-height: 1.65;
 }
 
-/* Shiki dual-theme switching */
-html[data-theme='light'] .astro-code,
-html[data-theme='light'] .astro-code span {
-  color: var(--shiki-light) !important;
-  background-color: var(--shiki-light-bg) !important;
+/* Shiki dual-theme switching (Shiki emits light inline and dark via --shiki-dark / --shiki-dark-bg) */
+html:not([data-theme='light']) .astro-code {
+  color: var(--shiki-dark) !important;
+  background-color: var(--shiki-dark-bg) !important;
+}
+html:not([data-theme='light']) .astro-code span {
+  color: var(--shiki-dark) !important;
+  background-color: transparent !important;
 }
 
 .code-copy-btn {
