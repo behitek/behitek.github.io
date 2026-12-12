@@ -71,14 +71,9 @@ const homeJsonLd = [
           </div>
 
           <div class="hero-actions">
-            <button
-              type="button"
-              class="btn-primary"
-              onclick="window.__openLiveChat && window.__openLiveChat()"
-              data-track="hero:chat"
-            >
-              💬 {t.hero.ctaChat} →
-            </button>
+            <a class="btn-primary" href={lp(lang, '/contact/')} data-track="hero:contact">
+              ✉️ {t.hero.ctaContact} →
+            </a>
             <a class="btn-ghost" href={lp(lang, '/blog/')} data-track="hero:blog">{t.hero.ctaBlog}</a>
             <a class="btn-ghost" href={lp(lang, '/about/')} data-track="hero:about">{t.hero.ctaExp}</a>
           </div>
@@ -155,14 +150,9 @@ const homeJsonLd = [
         <div>
           <strong>{t.sections.discussStrong}</strong> {t.sections.discussText}
         </div>
-        <button
-          type="button"
-          class="tool-btn"
-          onclick="window.__openLiveChat && window.__openLiveChat()"
-          data-track="home:discuss-chat"
-        >
+        <a class="tool-btn" href={lp(lang, '/contact/')} data-track="home:discuss-contact">
           {t.sections.discussCta}
-        </button>
+        </a>
       </div>
     </section>
 

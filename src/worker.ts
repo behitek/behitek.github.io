@@ -8,6 +8,7 @@ import {
   makeAdminCookieValue,
   maskEmail,
   sendAdminLoginEmail,
+  sendContactEmail,
   sha256Hex,
 } from './worker/auth';
 import { getLlmDailyLimit, isLlmConfigured, testLocalLlm } from './worker/llm';
@@ -207,6 +208,83 @@ async function handleTelegramSetup(req: Request, env: Env): Promise<Response> {
   return json(r ?? { ok: false, description: 'TELEGRAM_BOT_TOKEN not configured.' });
 }
 
+// 3b. Public Contact Form (/api/contact) -> owner email via MAILER + Telegram ping
+const CONTACT_TOPICS = new Set(['hiring', 'consulting', 'collab', 'blog', 'other']);
+const CONTACT_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+async function handleContact(req: Request, env: Env): Promise<Response> {
+  if (req.method !== 'POST') return json({ error: 'POST required' }, 405);
+  if (!sameOrigin(req)) return json({ error: 'Forbidden origin' }, 403);
+  const body = await req.json<Record<string, unknown>>().catch(() => null);
+  if (!body) return json({ error: 'Invalid request' }, 400);
+
+  // Honeypot filled = bot. Pretend success so it goes away.
+  if (String(body.website || '').trim()) return json({ ok: true });
+
+  const name = String(body.name || '').trim().slice(0, 80);
+  const email = String(body.email || '').trim().slice(0, 120);
+  const topic = String(body.topic || '').trim();
+  const message = String(body.message || '').trim().slice(0, 2000);
+  const page = String(body.page || '/').slice(0, 200);
+
+  if (!name || !CONTACT_EMAIL_RE.test(email) || !CONTACT_TOPICS.has(topic) || message.length < 2) {
+    return json({ error: 'Please fill in all fields correctly.' }, 400);
+  }
+
+  const ip = clientIp(req);
+  const ok = await verifyTurnstile(env, String(body.turnstile || ''), ip);
+  if (!ok) return json({ error: 'Verification failed' }, 403);
+
+  // Per-IP rate limit (5/hour) tracked by the AnalyticsStore DO
+  const analytics = env.ANALYTICS.get(env.ANALYTICS.idFromName('global'));
+  const rateRes = await analytics
+    .fetch('https://analytics/contact/rate', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ip }),
+    })
+    .catch(() => null);
+  const rate = rateRes
+    ? await rateRes.json<{ allowed: boolean }>().catch(() => ({ allowed: true }))
+    : { allowed: true };
+  if (!rate.allowed) return json({ error: 'rate_limited' }, 429);
+
+  const country = String((req as any).cf?.country || '');
+  const detailLines = [
+    `Name: ${name}`,
+    `Email: ${email}`,
+    `Topic: ${topic}`,
+    `Page: ${page}`,
+    country ? `Country: ${country}` : '',
+    '',
+    message,
+  ];
+
+  const [emailed, tgRes] = await Promise.all([
+    sendContactEmail(env, { name, email, topic, message, page, country }),
+    tgSendToOwner(
+      env,
+      [
+        '📬 New contact message on behitek.com',
+        `Topic: ${topic} · From: ${name} <${email}>`,
+        `Page: ${page}${country ? ` · ${country}` : ''}`,
+        '',
+        message,
+      ].join('\n'),
+    ).catch(() => null),
+  ]);
+
+  // Local dev with no delivery configured: accept and log instead of failing.
+  if (!env.MAILER && !env.TELEGRAM_CHAT_ID) {
+    console.log('[contact] (dev, not delivered)\n' + detailLines.join('\n'));
+    return json({ ok: true });
+  }
+  if (!emailed && !tgRes?.ok) {
+    return json({ error: 'Could not deliver your message. Please email hello@behitek.com directly.' }, 500);
+  }
+  return json({ ok: true });
+}
+
 // 4. First-Party Visitor & Click Tracking (/api/t)
 async function handleTrack(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   if (req.method !== 'POST') return new Response(null, { status: 405 });
@@ -385,6 +463,7 @@ export default {
       return req.method === 'POST' ? handleTelegramHook(req, env) : json({ error: 'POST required' }, 405);
     }
     if (url.pathname === '/api/tg/setup') return handleTelegramSetup(req, env);
+    if (url.pathname === '/api/contact') return handleContact(req, env);
 
     // Passwordless Admin Auth Routes
     if (url.pathname === '/api/admin/request-code') return handleAdminRequestCode(req, env);

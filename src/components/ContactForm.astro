@@ -1,0 +1,212 @@
+---
+import { UI, type Lang } from '../i18n';
+import { SITE } from '../lib/site';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = UI[lang].contact;
+---
+
+<form class="contact-form" id="contactForm" novalidate>
+  <div class="cf-row">
+    <div class="cf-field">
+      <label for="cfName">{t.nameLabel}</label>
+      <input id="cfName" name="name" type="text" maxlength="80" required autocomplete="name" placeholder={t.namePlaceholder} />
+    </div>
+    <div class="cf-field">
+      <label for="cfEmail">{t.emailLabel}</label>
+      <input id="cfEmail" name="email" type="email" maxlength="120" required autocomplete="email" placeholder={t.emailPlaceholder} />
+    </div>
+  </div>
+
+  <div class="cf-field">
+    <label for="cfTopic">{t.topicLabel}</label>
+    <select id="cfTopic" name="topic" required>
+      {t.topicOptions.map((o) => <option value={o.id}>{o.label}</option>)}
+    </select>
+  </div>
+
+  <div class="cf-field">
+    <label for="cfMessage">{t.messageLabel}</label>
+    <textarea id="cfMessage" name="message" rows="5" maxlength="2000" required placeholder={t.messagePlaceholder}></textarea>
+  </div>
+
+  <!-- Honeypot: real users never see or fill this field -->
+  <div class="cf-honey" aria-hidden="true">
+    <label for="cfWebsite">Website</label>
+    <input id="cfWebsite" name="website" type="text" tabindex="-1" autocomplete="off" />
+  </div>
+
+  <div class="cf-turnstile" id="cfTurnstileMount"></div>
+
+  <button type="submit" class="btn-primary cf-submit" id="cfSubmit" data-track="contact:send">
+    <span id="cfSubmitLabel">{t.send}</span>
+  </button>
+  <p class="cf-status" id="cfStatus" role="status" aria-live="polite"></p>
+</form>
+
+<div class="cf-success" id="cfSuccess" style="display:none;">
+  <div class="cf-success-icon" aria-hidden="true">✓</div>
+  <h3>{t.successTitle}</h3>
+  <p>{t.successBody}</p>
+  <button type="button" class="btn-ghost" id="cfAgain">{t.successAgain}</button>
+</div>
+
+<style>
+  .contact-form { display: flex; flex-direction: column; gap: 14px; }
+  .cf-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 560px) { .cf-row { grid-template-columns: 1fr; } }
+  .cf-field { display: flex; flex-direction: column; gap: 5px; }
+  .cf-field label {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--ink-2);
+  }
+  .cf-field input,
+  .cf-field select,
+  .cf-field textarea {
+    width: 100%;
+    padding: 10px 13px;
+    border-radius: 9px;
+    border: 1px solid var(--line-strong);
+    background: var(--bg-card-2);
+    color: var(--ink);
+    font: inherit;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .cf-field textarea { resize: vertical; min-height: 110px; line-height: 1.55; }
+  .cf-field input:focus,
+  .cf-field select:focus,
+  .cf-field textarea:focus { border-color: var(--accent); }
+  .cf-field input::placeholder,
+  .cf-field textarea::placeholder { color: var(--ink-3); }
+  .cf-honey { position: absolute; left: -9999px; top: -9999px; height: 0; overflow: hidden; }
+  .cf-turnstile:empty { display: none; }
+  .cf-submit { width: 100%; }
+  .cf-status { min-height: 20px; font-size: 13px; color: #fca5a5; margin: 0; }
+  .cf-status:empty { min-height: 0; }
+
+  .cf-success { text-align: center; padding: 26px 10px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .cf-success-icon {
+    width: 52px; height: 52px; border-radius: 50%;
+    display: grid; place-items: center;
+    font-size: 24px; font-weight: 700;
+    color: var(--accent-ink); background: var(--accent);
+    box-shadow: 0 0 24px var(--accent-glow);
+  }
+  .cf-success h3 { font-family: var(--display); font-size: 19px; }
+  .cf-success p { color: var(--ink-2); font-size: 13.5px; max-width: 380px; }
+</style>
+
+<script is:inline define:vars={{ siteKey: SITE.turnstileSiteKey, i18nContact: t }}>
+  (() => {
+    const form = document.getElementById('contactForm');
+    const success = document.getElementById('cfSuccess');
+    const submitBtn = document.getElementById('cfSubmit');
+    const submitLabel = document.getElementById('cfSubmitLabel');
+    const statusEl = document.getElementById('cfStatus');
+    const againBtn = document.getElementById('cfAgain');
+    const tsMount = document.getElementById('cfTurnstileMount');
+    if (!form || !success) return;
+
+    let turnstileToken = '';
+    let tsWidgetId = null;
+    let tsLoaded = false;
+
+    const renderTurnstile = () => {
+      if (tsLoaded || !window.turnstile || !tsMount) return;
+      tsLoaded = true;
+      try {
+        tsWidgetId = window.turnstile.render(tsMount, {
+          sitekey: siteKey,
+          theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark',
+          callback: (tok) => {
+            turnstileToken = tok;
+            statusEl.textContent = '';
+          },
+          'expired-callback': () => {
+            turnstileToken = '';
+          },
+        });
+      } catch {
+        // Widget failed to render — submission still allowed, server verifies if configured.
+      }
+    };
+
+    // Load Turnstile lazily; server auto-accepts when TURNSTILE_SECRET is unset (local dev).
+    if (siteKey) {
+      const s = document.createElement('script');
+      s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      s.async = true;
+      s.onload = renderTurnstile;
+      document.head.appendChild(s);
+    }
+
+    const setBusy = (busy) => {
+      submitBtn.disabled = busy;
+      submitLabel.textContent = busy ? i18nContact.sending : i18nContact.send;
+    };
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      statusEl.textContent = '';
+
+      const name = document.getElementById('cfName').value.trim();
+      const email = document.getElementById('cfEmail').value.trim();
+      const topic = document.getElementById('cfTopic').value;
+      const message = document.getElementById('cfMessage').value.trim();
+      const website = document.getElementById('cfWebsite').value;
+
+      if (!name || !email || !message) {
+        statusEl.textContent = i18nContact.errGeneric;
+        return;
+      }
+
+      setBusy(true);
+      try {
+        const res = await fetch('/api/contact', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ name, email, topic, message, website, turnstile: turnstileToken, page: location.pathname }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok) {
+          form.style.display = 'none';
+          success.style.display = 'flex';
+          window.__behitekTrack && window.__behitekTrack('contact_success', topic);
+          if (tsWidgetId && window.turnstile) {
+            try { window.turnstile.remove(tsWidgetId); } catch {}
+          }
+        } else {
+          statusEl.textContent = data.error === 'rate_limited' ? i18nContact.errRate : i18nContact.errGeneric;
+          if (tsWidgetId && window.turnstile) {
+            try { window.turnstile.reset(tsWidgetId); } catch {}
+          }
+          turnstileToken = '';
+        }
+      } catch {
+        statusEl.textContent = i18nContact.errGeneric;
+      } finally {
+        setBusy(false);
+      }
+    });
+
+    againBtn?.addEventListener('click', () => {
+      form.reset();
+      success.style.display = 'none';
+      form.style.display = 'flex';
+      statusEl.textContent = '';
+      turnstileToken = '';
+      if (tsWidgetId && window.turnstile) {
+        try { window.turnstile.reset(tsWidgetId); } catch {}
+      }
+    });
+  })();
+</script>

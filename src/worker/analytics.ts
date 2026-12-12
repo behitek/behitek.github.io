@@ -83,6 +83,12 @@ export class AnalyticsStore extends DurableObject<Env> {
         day TEXT PRIMARY KEY,
         count INTEGER NOT NULL DEFAULT 0
       );
+      CREATE TABLE IF NOT EXISTS contact_log (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        ts INTEGER NOT NULL,
+        ip TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_contact_log_ts ON contact_log(ts);
     `);
   }
 
@@ -559,6 +565,20 @@ export class AnalyticsStore extends DurableObject<Env> {
         this.sql.exec(`UPDATE chat_threads SET ai_paused = ? WHERE cid = ?`, aiPaused ? 1 : 0, cid);
       }
       return Response.json({ ok: true });
+    }
+
+    // 7b. Contact form per-IP rate limit (max 5 submissions/hour)
+    if (url.pathname === '/contact/rate' && req.method === 'POST') {
+      const { ip } = await req.json<{ ip: string }>();
+      const key = String(ip || 'unknown').slice(0, 60);
+      const now = Date.now();
+      this.sql.exec(`DELETE FROM contact_log WHERE ts < ?`, now - 86_400_000);
+      const recent = this.sql
+        .exec<{ n: number }>(`SELECT COUNT(*) AS n FROM contact_log WHERE ip = ? AND ts > ?`, key, now - 3_600_000)
+        .one().n;
+      if (recent >= 5) return Response.json({ allowed: false });
+      this.sql.exec(`INSERT INTO contact_log (ts, ip) VALUES (?, ?)`, now, key);
+      return Response.json({ allowed: true });
     }
 
     // 8. Global Optional Local LLM Budget, Toggle & Circuit Breaker

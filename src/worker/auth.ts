@@ -161,6 +161,49 @@ export async function sendAdminLoginEmail(env: Env, code: string, magicUrl: stri
   }
 }
 
+export async function sendContactEmail(
+  env: Env,
+  input: { name: string; email: string; topic: string; message: string; page: string; country: string },
+): Promise<boolean> {
+  if (!env.MAILER || !env.NOTIFY_EMAIL) return false;
+  const from = 'chat@behitek.com';
+  const subject = `[behitek.com] ${input.topic}: ${input.name}`;
+  const text = [
+    `Name: ${input.name}`,
+    `Email: ${input.email}`,
+    `Topic: ${input.topic}`,
+    `Page: ${input.page}`,
+    input.country ? `Country: ${input.country}` : '',
+    '',
+    input.message,
+  ]
+    .filter((l, i, arr) => l !== '' || (arr[i - 1] ?? '') !== '')
+    .join('\r\n');
+
+  const body = b64EncodeUtf8(text).replace(/.{76}/g, '$&\r\n');
+  const raw = [
+    `From: "behitek.com" <${from}>`,
+    `To: <${env.NOTIFY_EMAIL}>`,
+    `Reply-To: =?UTF-8?B?${b64EncodeUtf8(input.name)}?= <${input.email}>`,
+    `Subject: =?UTF-8?B?${b64EncodeUtf8(subject)}?=`,
+    `Date: ${new Date().toUTCString()}`,
+    `Message-ID: <${crypto.randomUUID()}@behitek.com>`,
+    'MIME-Version: 1.0',
+    'Content-Type: text/plain; charset=UTF-8',
+    'Content-Transfer-Encoding: base64',
+    '',
+    body,
+  ].join('\r\n');
+
+  try {
+    await env.MAILER.send(new EmailMessage(from, env.NOTIFY_EMAIL, raw));
+    return true;
+  } catch (err) {
+    console.error('sendContactEmail failed', err);
+    return false;
+  }
+}
+
 export function maskEmail(email?: string): string {
   if (!email || !email.includes('@')) return '';
   const [user, domain] = email.split('@');

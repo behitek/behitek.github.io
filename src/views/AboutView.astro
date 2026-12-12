@@ -1,6 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
-import { UI, type Lang } from '../i18n';
+import { lp, UI, type Lang } from '../i18n';
 import { PORTFOLIO } from '../lib/portfolio';
 import { withGlossary } from '../lib/glossary';
 import { SITE } from '../lib/site';
@@ -26,14 +26,9 @@ const pageTitle = `${t.sections.aboutTitle} | ${SITE.domain}`;
           <h1 class="about-title">{t.sections.aboutTitle}</h1>
           <p class="about-sub" set:html={withGlossary(t.sections.aboutSubtitle)} />
           <div class="about-links">
-            <button
-              type="button"
-              class="btn-primary"
-              onclick="window.__openLiveChat && window.__openLiveChat()"
-              data-track="about:chat"
-            >
-              💬 {t.hero.ctaChat}
-            </button>
+            <a class="btn-primary" href={lp(lang, '/contact/')} data-track="about:contact">
+              ✉️ {t.hero.ctaContact}
+            </a>
             <a class="btn-ghost" href={`mailto:${SITE.email}`} data-track="about:email">{SITE.email}</a>
             <a class="btn-ghost" href={SITE.links.github} target="_blank" rel="noopener noreferrer" data-track="about:github">GitHub ↗</a>
             <a class="btn-ghost" href={SITE.links.linkedin} target="_blank" rel="noopener noreferrer" data-track="about:linkedin">LinkedIn ↗</a>
@@ -87,14 +82,9 @@ const pageTitle = `${t.sections.aboutTitle} | ${SITE.domain}`;
         <div>
           <strong>{t.sections.discussStrong}</strong> {t.sections.discussText}
         </div>
-        <button
-          type="button"
-          class="tool-btn"
-          onclick="window.__openLiveChat && window.__openLiveChat()"
-          data-track="about:discuss-chat"
-        >
+        <a class="tool-btn" href={lp(lang, '/contact/')} data-track="about:discuss-contact">
           {t.sections.discussCta}
-        </button>
+        </a>
       </div>
     </section>
 

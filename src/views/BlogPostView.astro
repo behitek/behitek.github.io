@@ -97,16 +97,15 @@ const jsonLd = [
       <div class="post-chat-cta">
         <div>
           <strong>{lang === 'vi' ? 'Có câu hỏi hoặc góp ý về bài viết?' : 'Have a question or thought on this article?'}</strong>
-          <p>{lang === 'vi' ? 'Nhắn trực tiếp cho mình qua Live Chat, phản hồi nhanh qua Telegram.' : 'Send a message via Live Chat, relayed straight to my Telegram.'}</p>
+          <p>{lang === 'vi' ? 'Gửi lời nhắn cho mình — tới thẳng hộp thư (và Telegram) của mình ngay.' : 'Send me a message — it lands straight in my inbox (and Telegram).'}</p>
         </div>
-        <button
-          type="button"
+        <a
           class="btn-primary"
-          onclick="window.__openLiveChat && window.__openLiveChat()"
-          data-track={`post:chat:${postSlug(entry)}`}
+          href={lp(lang, '/contact/')}
+          data-track={`post:contact:${postSlug(entry)}`}
         >
-          💬 {t.hero.ctaChat}
-        </button>
+          ✉️ {t.hero.ctaContact}
+        </a>
       </div>
 
       <!-- Related Articles -->

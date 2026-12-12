@@ -15,6 +15,7 @@ const switchHref = switchLangPath(currentPath, otherLang);
 const isHome = currentPath === '/' || currentPath === '/vi' || currentPath === '/vi/';
 const isAbout = currentPath.includes('/about');
 const isBlog = currentPath.includes('/blog');
+const isContact = currentPath.includes('/contact');
 ---
 
 <header class="site-header">
@@ -32,9 +33,7 @@ const isBlog = currentPath.includes('/blog');
       <a href={lp(lang, '/')} class={isHome ? 'active' : ''} data-track="nav:home">{t.nav.home}</a>
       <a href={lp(lang, '/about/')} class={isAbout ? 'active' : ''} data-track="nav:about">{t.nav.about}</a>
       <a href={lp(lang, '/blog/')} class={isBlog ? 'active' : ''} data-track="nav:blog">{t.nav.blog}</a>
-      <button type="button" onclick="window.__openLiveChat && window.__openLiveChat()" data-track="nav:chat">
-        {t.nav.chat}
-      </button>
+      <a href={lp(lang, '/contact/')} class={isContact ? 'active' : ''} data-track="nav:contact">{t.nav.contact}</a>
     </nav>
 
     <div class="nav-right">
@@ -84,14 +83,13 @@ const isBlog = currentPath.includes('/blog');
     <a href={lp(lang, '/')} data-track="mnav:home">{t.nav.home}</a>
     <a href={lp(lang, '/about/')} data-track="mnav:about">{t.nav.about}</a>
     <a href={lp(lang, '/blog/')} data-track="mnav:blog">{t.nav.blog}</a>
-    <button
-      type="button"
+    <a
+      href={lp(lang, '/contact/')}
       style="text-align:left;padding:8px 0;font-size:15px;color:var(--accent);"
-      onclick="window.__openLiveChat && window.__openLiveChat(); document.getElementById('mobileNav')?.classList.remove('open');"
-      data-track="mnav:chat"
+      data-track="mnav:contact"
     >
-      💬 {t.nav.chat}
-    </button>
+      ✉️ {t.nav.contact}
+    </a>
   </nav>
 </header>
 

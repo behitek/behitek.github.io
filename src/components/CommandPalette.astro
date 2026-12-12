@@ -30,9 +30,9 @@ const items = posts.map((p) => ({
     <div class="cmd-results" id="cmdResults">
       <div class="cmd-group-label">{t.cmd.actions}</div>
       <div class="cmd-list" id="cmdActionsList">
-        <button type="button" class="cmd-item" data-action="chat" data-search="chat message live contact">
-          <span>💬 {t.cmd.openChat}</span><span class="kbd">Chat</span>
-        </button>
+        <a class="cmd-item" href={lp(lang, '/contact/')} data-search="contact message email linkedin hiring">
+          <span>✉️ {t.cmd.openContact}</span><span class="kbd">03</span>
+        </a>
         <a class="cmd-item" href={lp(lang, '/')} data-search="home index">
           <span>⌂ {t.cmd.goHome}</span><span class="kbd">/</span>
         </a>
@@ -200,7 +200,6 @@ const items = posts.map((p) => ({
       if (!btn) return;
       const act = btn.getAttribute('data-action');
       close();
-      if (act === 'chat' && window.__openLiveChat) window.__openLiveChat();
       if (act === 'theme') document.getElementById('themeToggleBtn')?.click();
     });
 

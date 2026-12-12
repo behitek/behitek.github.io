@@ -1,0 +1,118 @@
+---
+import Base from '../layouts/Base.astro';
+import ContactForm from '../components/ContactForm.astro';
+import { UI, type Lang } from '../i18n';
+import { SITE } from '../lib/site';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = UI[lang];
+const c = t.contact;
+
+const pageTitle = lang === 'vi' ? `Liên hệ | ${SITE.personVi} (${SITE.domain})` : `Contact | ${SITE.person} (${SITE.domain})`;
+const pageDesc =
+  lang === 'vi'
+    ? 'Liên hệ với Hiếu Nguyễn về tuyển dụng, tư vấn kiến trúc AI, hợp tác dự án hoặc hỏi về các bài viết kỹ thuật.'
+    : 'Get in touch with Hieu Nguyen about hiring, AI architecture consulting, collaboration, or questions about the engineering blog.';
+---
+
+<Base lang={lang} title={pageTitle} description={pageDesc}>
+  <div class="wrap">
+    <section class="sec" style="padding-bottom: 8px;">
+      <div class="sec-kicker">{c.kicker}</div>
+      <h1 class="sec-title" style="max-width: 640px;">{c.title}</h1>
+      <p class="contact-sub">{c.sub}</p>
+    </section>
+
+    <section class="contact-grid">
+      <div class="contact-card">
+        <h2 class="contact-card-title">{c.formTitle}</h2>
+        <ContactForm lang={lang} />
+      </div>
+
+      <aside class="contact-side">
+        <div class="contact-card">
+          <h2 class="contact-card-title">{c.directTitle}</h2>
+          <div class="contact-links">
+            <a class="btn-ghost" href={`mailto:${SITE.email}`} data-track="contact:email">
+              ✉️ {c.emailCta} — {SITE.email}
+            </a>
+            <a class="btn-ghost" href={SITE.links.linkedin} target="_blank" rel="noopener noreferrer" data-track="contact:linkedin">
+              in {c.linkedinCta} ↗
+            </a>
+            <a class="btn-ghost" href={SITE.links.github} target="_blank" rel="noopener noreferrer" data-track="contact:github">
+              ⌥ {c.githubCta} ↗
+            </a>
+          </div>
+          <p class="contact-note">{c.replyNote}</p>
+        </div>
+
+        <div class="contact-card contact-card-meta">
+          <div class="contact-meta-row">
+            <span class="contact-meta-dot" aria-hidden="true"></span>
+            <span>{lang === 'vi' ? SITE.locationVi : SITE.locationEn}</span>
+          </div>
+          <div class="contact-meta-row contact-meta-mono">
+            <span>UTC+7 · {lang === 'vi' ? 'Sẵn sàng cho remote / onsite' : 'Open to remote & on-site'}</span>
+          </div>
+        </div>
+      </aside>
+    </section>
+  </div>
+</Base>
+
+<style>
+  .contact-sub {
+    margin-top: 10px;
+    max-width: 620px;
+    color: var(--ink-2);
+    font-size: 15px;
+  }
+
+  .contact-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+    padding-bottom: 40px;
+  }
+  @media (max-width: 880px) {
+    .contact-grid { grid-template-columns: 1fr; }
+  }
+
+  .contact-card {
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 24px;
+    box-shadow: var(--shadow);
+  }
+  .contact-card-title {
+    font-family: var(--display);
+    font-size: 16px;
+    margin-bottom: 16px;
+  }
+  .contact-side { display: flex; flex-direction: column; gap: 14px; }
+
+  .contact-links { display: flex; flex-direction: column; gap: 9px; }
+  .contact-links .btn-ghost { width: 100%; justify-content: flex-start; }
+
+  .contact-note {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    font-size: 12.5px;
+    color: var(--ink-2);
+  }
+
+  .contact-card-meta { padding: 16px 20px; }
+  .contact-meta-row { display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--ink-2); }
+  .contact-meta-mono { margin-top: 7px; font-family: var(--mono); font-size: 11.5px; color: var(--ink-3); }
+  .contact-meta-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--accent); box-shadow: 0 0 10px var(--accent);
+  }
+</style>
