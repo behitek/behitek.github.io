@@ -14,6 +14,7 @@ import '../styles/global.css';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import CommandPalette from '../components/CommandPalette.astro';
+import ContactLauncher from '../components/ContactLauncher.astro';
 import GlossaryPopover from '../components/GlossaryPopover.astro';
 import AnalyticsBeacon from '../components/AnalyticsBeacon.astro';
 import { switchLangPath, UI, type Lang } from '../i18n';
@@ -116,6 +117,7 @@ const ldItems = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [baseJson
     </main>
     <Footer lang={lang} />
     <CommandPalette lang={lang} currentPath={currentPath} posts={allPosts} />
+    <ContactLauncher lang={lang} currentPath={currentPath} />
     <GlossaryPopover lang={lang} />
     <AnalyticsBeacon lang={lang} />
   </body>

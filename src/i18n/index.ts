@@ -183,6 +183,7 @@ export const UI = {
     },
     contact: {
       kicker: '03 // CONTACT_UPLINK',
+      launcher: 'Contact me',
       title: 'Let’s work together',
       sub: 'Hiring, AI consulting, collaboration, or a technical question about something I wrote — send a message and I’ll reply within 24 hours.',
       replyNote: 'I read every message myself — no chatbots, no auto-responders.',
@@ -377,6 +378,7 @@ export const UI = {
     },
     contact: {
       kicker: '03 // LIÊN_LẠC',
+      launcher: 'Liên hệ với mình',
       title: 'Cùng nhau làm nên điều tử tế',
       sub: 'Tuyển dụng, tư vấn kiến trúc AI, hợp tác dự án, hoặc câu hỏi kỹ thuật về những gì mình đã viết — gửi lời nhắn và mình sẽ phản hồi trong vòng 24 giờ.',
       replyNote: 'Mỗi lời nhắn đều do chính mình đọc và trả lời — không chatbot, không trả lời tự động.',
