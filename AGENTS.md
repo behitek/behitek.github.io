@@ -4,10 +4,14 @@
 - Never use em-dashes (—) in user-facing copy, UI strings, or comments.
   Use commas, colons, periods, or restructure the sentence instead.
   (Site copy is EN + VI; keep both languages consistent.)
+
+## Contact & chat architecture
 - Contact flow is async-first: the site has NO live chat widget. Messages
-  go through /contact (form -> owner email + Telegram). The old chat code
-  (LiveChat.astro, /api/chat/*, ChatRoom DO) is dormant in the tree on
-  purpose; do not wire it back into pages.
+  go through /contact (form -> owner email via MAILER + Telegram ping).
+- The old live chat stack (LiveChat.astro, ChatRoom DO, /api/chat/*,
+  admin inbox, local LLM auto-reply) was fully removed on purpose.
+  Do not re-add it without an explicit decision; it lives in git history
+  (commit 0d7daec and earlier) if ever needed.
 
 ## Deploy
 - Production deploys from the `deploy/` folder config (worker `behitek-v2`,

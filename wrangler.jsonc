@@ -17,10 +17,6 @@
   "durable_objects": {
     "bindings": [
       {
-        "name": "CHAT",
-        "class_name": "ChatRoom"
-      },
-      {
         "name": "ANALYTICS",
         "class_name": "AnalyticsStore"
       }
@@ -29,7 +25,7 @@
   "migrations": [
     {
       "tag": "v1",
-      "new_sqlite_classes": ["ChatRoom", "AnalyticsStore"]
+      "new_sqlite_classes": ["AnalyticsStore"]
     }
   ]
 }

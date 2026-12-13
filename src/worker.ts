@@ -1,25 +1,21 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { Env } from './worker/env';
-import { TAG_RE, tg, tgSendToOwner } from './worker/telegram';
+import { tgSendToOwner } from './worker/telegram';
 import { renderAdminHtml } from './worker/admin-ui';
 import {
-  hmacHex,
   isAdminAuthorized,
   makeAdminCookieValue,
   sendAdminLoginEmail,
   sendContactEmail,
   sha256Hex,
 } from './worker/auth';
-import { getLlmDailyLimit, isLlmConfigured, testLocalLlm } from './worker/llm';
 
-export { ChatRoom } from './worker/chat-room';
 export { AnalyticsStore } from './worker/analytics';
 
 /** Legacy stubs kept only so existing behitek-v2 Durable Object classes upgrade cleanly. */
 export class Quota extends DurableObject<Env> {}
 export class Leads extends DurableObject<Env> {}
 
-const CID_RE = /^[A-Za-z0-9_-]{12,48}$/;
 const BOT_RE =
   /bot|crawler|spider|slurp|lighthouse|headless|facebookexternalhit|whatsapp|telegrambot|twitterbot|linkedinbot|curl|wget|python-requests/i;
 
@@ -56,25 +52,6 @@ function sameOrigin(req: Request): boolean {
   }
 }
 
-function signingSecret(env: Env): string {
-  return env.CHAT_SIGNING_SECRET || env.TG_SECRET || env.TURNSTILE_SECRET || 'behitek-local-dev-signing-key';
-}
-
-async function signChatCid(env: Env, cid: string): Promise<string> {
-  const dayBucket = Math.floor(Date.now() / 86_400_000);
-  const mac = await hmacHex(signingSecret(env), `chat:${cid}:${dayBucket}`);
-  return `${dayBucket}.${mac.slice(0, 32)}`;
-}
-
-async function verifyChatSig(env: Env, cid: string, sig: string): Promise<boolean> {
-  const [bucketStr, mac] = sig.split('.');
-  const bucket = Number(bucketStr);
-  const nowBucket = Math.floor(Date.now() / 86_400_000);
-  if (!mac || !Number.isFinite(bucket) || Math.abs(nowBucket - bucket) > 1) return false;
-  const expected = (await hmacHex(signingSecret(env), `chat:${cid}:${bucket}`)).slice(0, 32);
-  return mac === expected;
-}
-
 async function verifyTurnstile(env: Env, token: string, ip: string): Promise<boolean> {
   if (!env.TURNSTILE_SECRET) return true;
   if (!token) return false;
@@ -90,124 +67,7 @@ async function verifyTurnstile(env: Env, token: string, ip: string): Promise<boo
   return Boolean(d.success);
 }
 
-// 1. Live Chat Turnstile Verification -> signed session token
-async function handleChatVerify(req: Request, env: Env): Promise<Response> {
-  if (req.method !== 'POST') return json({ error: 'POST required' }, 405);
-  if (!sameOrigin(req)) return json({ error: 'Forbidden origin' }, 403);
-  const body = await req.json<{ cid?: string; token?: string }>().catch(() => null);
-  const cid = String(body?.cid || '').trim();
-  if (!CID_RE.test(cid)) return json({ error: 'Invalid session id' }, 400);
-
-  const ok = await verifyTurnstile(env, String(body?.token || ''), clientIp(req));
-  if (!ok) return json({ error: 'Turnstile verification failed' }, 403);
-
-  const sig = await signChatCid(env, cid);
-  return json({ ok: true, sig });
-}
-
-// 2. Live Chat WebSocket Upgrade
-async function handleChatWs(req: Request, env: Env): Promise<Response> {
-  if (req.headers.get('upgrade') !== 'websocket') return json({ error: 'WebSocket expected' }, 426);
-  if (!sameOrigin(req)) return json({ error: 'Forbidden origin' }, 403);
-
-  const url = new URL(req.url);
-  const cid = url.searchParams.get('cid') || '';
-  const sig = url.searchParams.get('sig') || '';
-  if (!CID_RE.test(cid)) return json({ error: 'Invalid chat id' }, 400);
-  if (!(await verifyChatSig(env, cid, sig))) return json({ error: 'Turnstile verification required' }, 403);
-
-  const stub = env.CHAT.get(env.CHAT.idFromName(cid));
-  const headers = new Headers(req.headers);
-  headers.set('x-chat-id', cid);
-  const country = String((req as any).cf?.country || '');
-  if (country) headers.set('x-visitor-country', country);
-
-  const lang = url.searchParams.get('lang') === 'vi' ? 'vi' : 'en';
-  const vid = url.searchParams.get('vid') || '';
-  return stub.fetch(
-    new Request(`https://chat/ws?lang=${lang}&vid=${encodeURIComponent(vid)}`, { headers }),
-  );
-}
-
-// 3. Telegram Webhook (supports BOTH Forum Topics and direct Reply to #c<cid>)
-interface TgUpdate {
-  message?: {
-    chat: { id: number };
-    message_thread_id?: number;
-    text?: string;
-    reply_to_message?: { text?: string };
-    from?: { is_bot?: boolean };
-  };
-}
-
-async function handleTelegramHook(req: Request, env: Env): Promise<Response> {
-  if (!env.TG_SECRET || req.headers.get('x-telegram-bot-api-secret-token') !== env.TG_SECRET) {
-    return new Response('forbidden', { status: 403 });
-  }
-  const update = await req.json<TgUpdate>().catch(() => null);
-  const m = update?.message;
-  if (!m?.text || m.from?.is_bot) return new Response('ok');
-
-  const chatId = String(m.chat.id);
-  const threadId = m.message_thread_id;
-  const reply = (text: string) =>
-    tg(env, 'sendMessage', {
-      chat_id: chatId,
-      text,
-      ...(threadId ? { message_thread_id: threadId } : {}),
-    });
-
-  if (/^\/(start|id)\b/.test(m.text)) {
-    await reply(`Chat ID: ${chatId}${threadId ? `\nThread ID: ${threadId}` : ''}`);
-    return new Response('ok');
-  }
-
-  if (chatId !== env.TELEGRAM_CHAT_ID) return new Response('ok');
-
-  let cid: string | null = m.reply_to_message?.text?.match(TAG_RE)?.[1] ?? null;
-
-  if (!cid && threadId) {
-    const analytics = env.ANALYTICS.get(env.ANALYTICS.idFromName('global'));
-    const r = await analytics.fetch(`https://analytics/topic-map?threadId=${encodeURIComponent(String(threadId))}`);
-    if (r.ok) {
-      const d = await r.json<{ cid: string | null }>();
-      cid = d.cid;
-    }
-  }
-
-  if (!cid) {
-    await reply('Reply to a visitor message containing #c… (or post inside a visitor Topic) to send a live reply.');
-    return new Response('ok');
-  }
-
-  const stub = env.CHAT.get(env.CHAT.idFromName(cid));
-  const res = await stub.fetch('https://chat/admin', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ text: m.text }),
-  });
-  const data = await res.json<{ ok: boolean; online?: number }>().catch(() => ({ ok: false, online: 0 }));
-  if (!threadId) {
-    await reply(data.ok ? (data.online ? '✓ Delivered live (visitor online).' : '✓ Saved (visitor will see on return).') : 'Failed to deliver.');
-  }
-  return new Response('ok');
-}
-
-async function handleTelegramSetup(req: Request, env: Env): Promise<Response> {
-  const url = new URL(req.url);
-  if (!env.TG_SECRET || url.searchParams.get('secret') !== env.TG_SECRET) {
-    return json({ error: 'forbidden' }, 403);
-  }
-  const r = await tg(env, 'setWebhook', {
-    url: `${url.origin}/api/tg/hook`,
-    secret_token: env.TG_SECRET,
-    allowed_updates: ['message'],
-    drop_pending_updates: true,
-  });
-  return json(r ?? { ok: false, description: 'TELEGRAM_BOT_TOKEN not configured.' });
-}
-
-// 3b. Public Contact Form (/api/contact) -> owner email via MAILER + Telegram ping
+// 1. Public Contact Form (/api/contact) -> owner email via MAILER + Telegram ping
 const CONTACT_TOPICS = new Set(['hiring', 'consulting', 'collab', 'blog', 'other']);
 const CONTACT_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -284,7 +144,7 @@ async function handleContact(req: Request, env: Env): Promise<Response> {
   return json({ ok: true });
 }
 
-// 4. First-Party Visitor & Click Tracking (/api/t)
+// 2. First-Party Visitor & Click Tracking (/api/t)
 async function handleTrack(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   if (req.method !== 'POST') return new Response(null, { status: 405 });
   const ua = req.headers.get('user-agent') || '';
@@ -343,7 +203,7 @@ async function handleTrack(req: Request, env: Env, ctx: ExecutionContext): Promi
   return new Response(null, { status: 204 });
 }
 
-// 5. Passwordless Email Login (Magic Link + 6-Digit Code) & Sign Out
+// 3. Passwordless Email Login (Magic Link + 6-Digit Code) & Sign Out
 function adminCookieHeader(req: Request, value: string, maxAge = 2_592_000): string {
   const secure = new URL(req.url).protocol === 'https:' ? '; Secure' : '';
   return `bh_admin=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
@@ -352,6 +212,15 @@ function adminCookieHeader(req: Request, value: string, maxAge = 2_592_000): str
 async function handleAdminRequestCode(req: Request, env: Env): Promise<Response> {
   if (req.method !== 'POST') return json({ error: 'POST required' }, 405);
   if (!sameOrigin(req)) return json({ error: 'Forbidden origin' }, 403);
+
+  // Turnstile gate: the endpoint is public, so only serve human-verified requests
+  // (auto-passes when TURNSTILE_SECRET is unset, i.e. local dev).
+  const body = await req.json<{ token?: string }>().catch(() => null);
+  const humanOk = await verifyTurnstile(env, String(body?.token || ''), clientIp(req));
+  if (!humanOk) {
+    return json({ error: 'Verification failed. Please complete the human check and try again.' }, 403);
+  }
+
   if (!env.NOTIFY_EMAIL && !env.TELEGRAM_CHAT_ID) {
     return json({ error: 'No owner email or Telegram configured for passwordless login.' }, 500);
   }
@@ -374,7 +243,16 @@ async function handleAdminRequestCode(req: Request, env: Env): Promise<Response>
     body: JSON.stringify({ codeHash, tokenHash }),
   });
   if (storeRes.status === 429) {
-    return json({ error: 'Please wait 30 seconds before requesting another code.' }, 429);
+    const d = await storeRes.json<{ error?: string }>().catch(() => ({ error: '' }));
+    return json(
+      {
+        error:
+          d.error === 'daily_limit'
+            ? 'Daily login code limit reached (10 per 24 hours). Please try again later.'
+            : 'Please wait 30 seconds before requesting another code.',
+      },
+      429,
+    );
   }
 
   const origin = new URL(req.url).origin;
@@ -456,12 +334,6 @@ export default {
 
     // Public APIs
     if (url.pathname === '/api/t') return handleTrack(req, env, ctx);
-    if (url.pathname === '/api/chat/verify') return handleChatVerify(req, env);
-    if (url.pathname === '/api/chat/ws') return handleChatWs(req, env);
-    if (url.pathname === '/api/tg/hook') {
-      return req.method === 'POST' ? handleTelegramHook(req, env) : json({ error: 'POST required' }, 405);
-    }
-    if (url.pathname === '/api/tg/setup') return handleTelegramSetup(req, env);
     if (url.pathname === '/api/contact') return handleContact(req, env);
 
     // Passwordless Admin Auth Routes
@@ -501,124 +373,6 @@ export default {
       const res = await analytics.fetch(`https://analytics/visitor?vid=${encodeURIComponent(vid)}`);
       if (!res.ok) return json({ error: 'Analytics temporarily unavailable (HTTP ' + res.status + ').' }, 502);
       return res;
-    }
-
-    // Admin Live Chat Management & Optional Local LLM Controls
-    if (url.pathname === '/api/admin/chats') {
-      if (!(await isAdminAuthorized(req, env))) return json({ error: 'unauthorized' }, 401);
-      const analytics = env.ANALYTICS.get(env.ANALYTICS.idFromName('global'));
-      const res = await analytics.fetch('https://analytics/chat-index/list');
-      if (!res.ok) return json({ error: 'Chat index temporarily unavailable (HTTP ' + res.status + ').' }, 502);
-      const data = await res.json<{
-        threads: unknown[];
-        totalUnread: number;
-        llm: { enabled: boolean; usedToday: number; cooldownUntil: number; failCount: number };
-      }>().catch(() => null);
-      if (!data) return json({ error: 'Chat index returned a bad payload.' }, 502);
-      return json({
-        ...data,
-        llm: {
-          ...data.llm,
-          configured: isLlmConfigured(env),
-          dailyLimit: getLlmDailyLimit(env),
-          model: env.LLM_MODEL || 'local',
-        },
-      });
-    }
-
-    if (url.pathname === '/api/admin/chat') {
-      if (!(await isAdminAuthorized(req, env))) return json({ error: 'unauthorized' }, 401);
-      const cid = url.searchParams.get('cid') || '';
-      if (!CID_RE.test(cid)) return json({ error: 'Invalid chat id' }, 400);
-      const stub = env.CHAT.get(env.CHAT.idFromName(cid));
-      const stateRes = await stub.fetch('https://chat/state', { headers: { 'x-chat-id': cid } });
-      if (!stateRes.ok) return json({ error: 'Conversation temporarily unavailable (HTTP ' + stateRes.status + ').' }, 502);
-      const state = await stateRes.json<{
-        cid: string;
-        meta: Record<string, string>;
-        online: number;
-        messages: unknown[];
-      }>().catch(() => null);
-      if (!state) return json({ error: 'Conversation returned a bad payload.' }, 502);
-      const analytics = env.ANALYTICS.get(env.ANALYTICS.idFromName('global'));
-      ctx.waitUntil(
-        analytics.fetch('https://analytics/chat-index/read', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ cid }),
-        }),
-      );
-      return json(state);
-    }
-
-    if (url.pathname === '/api/admin/chat/reply' && req.method === 'POST') {
-      if (!(await isAdminAuthorized(req, env))) return json({ error: 'unauthorized' }, 401);
-      if (!sameOrigin(req)) return json({ error: 'Forbidden origin' }, 403);
-      const body = await req.json<{ cid?: string; text?: string }>().catch(() => null);
-      const cid = String(body?.cid || '').trim();
-      const text = String(body?.text || '').trim();
-      if (!CID_RE.test(cid) || !text) return json({ error: 'Invalid cid or text' }, 400);
-      const stub = env.CHAT.get(env.CHAT.idFromName(cid));
-      const r = await stub.fetch('https://chat/admin', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-chat-id': cid },
-        body: JSON.stringify({ text, mirrorTelegram: true }),
-      });
-      return new Response(r.body, {
-        status: r.status,
-        headers: { 'content-type': 'application/json; charset=utf-8', 'x-robots-tag': 'noindex' },
-      });
-    }
-
-    if (url.pathname === '/api/admin/chat/control' && req.method === 'POST') {
-      if (!(await isAdminAuthorized(req, env))) return json({ error: 'unauthorized' }, 401);
-      if (!sameOrigin(req)) return json({ error: 'Forbidden origin' }, 403);
-      const body = await req.json<{ cid?: string; status?: string; aiPaused?: boolean; remove?: boolean }>().catch(() => null);
-      const cid = String(body?.cid || '').trim();
-      if (!CID_RE.test(cid)) return json({ error: 'Invalid chat id' }, 400);
-      const stub = env.CHAT.get(env.CHAT.idFromName(cid));
-      const analytics = env.ANALYTICS.get(env.ANALYTICS.idFromName('global'));
-      await Promise.all([
-        stub.fetch('https://chat/control', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', 'x-chat-id': cid },
-          body: JSON.stringify({
-            aiPaused: body?.aiPaused,
-            status: body?.status,
-            clear: Boolean(body?.remove),
-          }),
-        }),
-        analytics.fetch('https://analytics/chat-index/control', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            cid,
-            status: body?.status,
-            aiPaused: body?.aiPaused,
-            remove: Boolean(body?.remove),
-          }),
-        }),
-      ]);
-      return json({ ok: true });
-    }
-
-    if (url.pathname === '/api/admin/llm-config' && req.method === 'POST') {
-      if (!(await isAdminAuthorized(req, env))) return json({ error: 'unauthorized' }, 401);
-      if (!sameOrigin(req)) return json({ error: 'Forbidden origin' }, 403);
-      const body = await req.json<{ enabled?: boolean }>().catch(() => null);
-      const analytics = env.ANALYTICS.get(env.ANALYTICS.idFromName('global'));
-      return analytics.fetch('https://analytics/llm/config', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ enabled: Boolean(body?.enabled) }),
-      });
-    }
-
-    if (url.pathname === '/api/admin/llm-test' && req.method === 'POST') {
-      if (!(await isAdminAuthorized(req, env))) return json({ error: 'unauthorized' }, 401);
-      if (!sameOrigin(req)) return json({ error: 'Forbidden origin' }, 403);
-      const res = await testLocalLlm(env);
-      return json(res);
     }
 
     if (url.pathname.startsWith('/api/')) return json({ error: 'Not found' }, 404);

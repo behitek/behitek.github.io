@@ -1,4 +1,6 @@
-// Self-contained Private Admin Console (Live Chat Inbox + Visitor Analytics) served at /admin.
+// Self-contained Private Admin Console (Visitor Analytics) served at /admin.
+
+import { SITE } from '../lib/site';
 
 export interface AdminUiOpts {
   needsLogin: boolean;
@@ -38,14 +40,9 @@ export function renderAdminHtml(opts: AdminUiOpts): string {
     header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; padding-bottom: 16px; border-bottom: 1px solid var(--line); margin-bottom: 18px; }
     h1 { font-family: var(--display); font-size: 21px; letter-spacing: -0.02em; }
     .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; border: 1px solid var(--accent); color: var(--accent); background: rgba(45,212,191,0.1); }
-    .badge.ai { border-color: var(--ai); color: var(--ai); background: rgba(167,139,250,0.12); }
     .badge.warn { border-color: var(--warn); color: var(--warn); background: rgba(251,191,36,0.12); }
     .badge.muted { border-color: var(--line); color: var(--ink2); background: var(--card2); }
     .warn-box { margin-bottom: 16px; padding: 11px 14px; border-radius: 8px; background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.4); color: #fcd34d; font-size: 13px; }
-    .nav-tabs { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; align-items: center; }
-    .nav-tab { padding: 8px 15px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); color: var(--ink2); cursor: pointer; font: inherit; font-size: 13.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; }
-    .nav-tab.active { background: var(--accent); color: #051314; border-color: var(--accent); }
-    .pill-count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #ef4444; color: #fff; font-size: 11px; font-weight: 700; display: inline-grid; place-items: center; }
     .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
     .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
     .kpi-label { font-size: 11.5px; color: var(--ink2); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
@@ -86,6 +83,8 @@ export function renderAdminHtml(opts: AdminUiOpts): string {
     @keyframes bhPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
     .login-kicker { font-family: var(--mono); font-size: 10.5px; color: var(--ink2); text-transform: uppercase; letter-spacing: 0.16em; margin-bottom: 8px; }
     .login-title { font-family: var(--display); font-size: 24px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 18px; }
+    .login-ts { display: flex; justify-content: center; margin-bottom: 14px; }
+    .login-ts:empty { display: none; margin-bottom: 0; }
     .btn-primary-lg { display: flex; width: 100%; align-items: center; justify-content: center; gap: 8px; padding: 12px 20px; border-radius: 9px; background: var(--accent); color: var(--accent-ink); font-family: var(--sans); font-weight: 600; font-size: 14px; border: none; cursor: pointer; transition: transform 0.15s, filter 0.15s; }
     .btn-primary-lg:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.07); }
     .btn-primary-lg:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -95,47 +94,10 @@ export function renderAdminHtml(opts: AdminUiOpts): string {
     .status-msg { margin-top: 12px; font-size: 13px; color: var(--accent); min-height: 20px; }
     .status-msg.err { color: var(--danger); }
 
-    /* Live Chat Inbox Layout */
-    .llm-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; margin-bottom: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; font-size: 13px; }
-    .chat-shell { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 14px; min-height: 580px; }
-    .chat-list-pane { background: var(--card); border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; max-height: 700px; }
-    .chat-list-head { padding: 12px 14px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .chat-list-body { flex: 1; overflow-y: auto; }
-    .thread-row { padding: 12px 14px; border-bottom: 1px solid var(--line); cursor: pointer; transition: background .12s; display: flex; flex-direction: column; gap: 4px; }
-    .thread-row:hover { background: rgba(45,212,191,0.06); }
-    .thread-row.active { background: rgba(45,212,191,0.12); border-left: 3px solid var(--accent); padding-left: 11px; }
-    .thread-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .thread-name { font-weight: 600; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .thread-time { font-size: 11px; color: var(--ink2); flex-shrink: 0; }
-    .thread-preview { font-size: 12.5px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .thread-tags { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; margin-top: 2px; }
-    .mini-tag { font-size: 10.5px; padding: 1px 6px; border-radius: 5px; background: var(--card2); border: 1px solid var(--line); color: var(--ink2); }
-    .mini-tag.unread { background: rgba(239,68,68,0.18); border-color: rgba(239,68,68,0.45); color: #fca5a5; font-weight: 700; }
-    .mini-tag.route { border-color: rgba(56,189,248,0.4); color: var(--accent2); }
-    .mini-tag.resolved { color: #86efac; border-color: rgba(134,239,172,0.3); }
-
-    .chat-detail-pane { background: var(--card); border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; max-height: 700px; }
-    .chat-detail-head { padding: 13px 16px; border-bottom: 1px solid var(--line); background: var(--card2); display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
-    .chat-meta-line { font-size: 12px; color: var(--ink2); margin-top: 3px; display: flex; gap: 10px; flex-wrap: wrap; }
-    .online-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgba(34,197,94,0.14); color: #86efac; border: 1px solid rgba(34,197,94,0.35); }
-    .offline-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--card); color: var(--ink2); border: 1px solid var(--line); }
-    .chat-msgs { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; background: var(--bg); }
-    .cmsg { max-width: 82%; display: flex; flex-direction: column; gap: 3px; }
-    .cmsg.v { align-self: flex-start; }
-    .cmsg.a, .cmsg.b { align-self: flex-end; align-items: flex-end; }
-    .cmsg-bub { padding: 10px 13px; border-radius: 14px; white-space: pre-wrap; word-break: break-word; font-size: 13.5px; line-height: 1.5; }
-    .cmsg.v .cmsg-bub { background: var(--card2); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
-    .cmsg.a .cmsg-bub { background: linear-gradient(135deg, #0284c7, #0d9488); color: #fff; border-bottom-right-radius: 4px; }
-    .cmsg.b .cmsg-bub { background: rgba(167,139,250,0.14); border: 1px solid rgba(167,139,250,0.4); color: var(--ink); border-bottom-right-radius: 4px; }
-    .cmsg-meta { font-size: 10.5px; color: var(--ink2); padding: 0 4px; }
-    .chat-reply-box { padding: 12px 14px; border-top: 1px solid var(--line); background: var(--card); display: flex; gap: 10px; align-items: flex-end; }
-    .chat-reply-box textarea { resize: vertical; min-height: 44px; max-height: 130px; font-size: 13.5px; }
     .empty-state { flex: 1; display: grid; place-items: center; padding: 36px; text-align: center; color: var(--ink2); }
 
     @media (max-width: 900px) {
-      .kpi-grid, .grid-2, .chat-shell { grid-template-columns: 1fr; }
-      .chat-list-pane { max-height: 300px; }
-      .chat-detail-pane { min-height: 480px; }
+      .kpi-grid, .grid-2 { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -156,6 +118,7 @@ export function renderAdminHtml(opts: AdminUiOpts): string {
               </div>
               <div class="login-kicker">ACCESS // RESTRICTED</div>
               <h1 class="login-title">Sign in to your console</h1>
+              <div class="login-ts" id="loginTurnstile"></div>
               <button type="button" id="sendCodeBtn" class="btn-primary-lg" onclick="requestCode()">
                 Send login link &amp; code
               </button>
@@ -169,18 +132,55 @@ export function renderAdminHtml(opts: AdminUiOpts): string {
             </div>
           </div>
           <script>
+            // Turnstile gate for the public request-code endpoint
+            let tsToken = '';
+            let tsWidgetId = null;
+            (function loadTurnstile() {
+              const s = document.createElement('script');
+              s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+              s.async = true;
+              s.onload = () => {
+                const mount = document.getElementById('loginTurnstile');
+                if (!window.turnstile || !mount) return;
+                try {
+                  tsWidgetId = window.turnstile.render(mount, {
+                    sitekey: '${SITE.turnstileSiteKey}',
+                    theme: 'dark',
+                    callback: (t) => { tsToken = t; },
+                    'expired-callback': () => { tsToken = ''; },
+                    'error-callback': () => { tsToken = ''; },
+                  });
+                } catch {}
+              };
+              document.head.appendChild(s);
+            })();
+
             async function requestCode() {
               const btn = document.getElementById('sendCodeBtn');
               const st = document.getElementById('loginStatus');
+              // Widget rendered but the check not completed yet: ask before hitting the API.
+              if (tsWidgetId && !tsToken) {
+                st.className = 'status-msg err';
+                st.textContent = 'Please complete the human check first.';
+                return;
+              }
               btn.disabled = true;
               st.className = 'status-msg';
               st.textContent = 'Sending login link & code...';
               try {
-                const r = await fetch('/api/admin/request-code', { method: 'POST' });
+                const r = await fetch('/api/admin/request-code', {
+                  method: 'POST',
+                  headers: { 'content-type': 'application/json' },
+                  body: JSON.stringify({ token: tsToken }),
+                });
                 const d = await r.json().catch(() => ({}));
                 if (!r.ok) {
                   st.className = 'status-msg err';
                   st.textContent = d.error || 'Could not send login email. Try again in 30 seconds.';
+                  if (r.status === 403 && tsWidgetId && window.turnstile) {
+                    try { window.turnstile.reset(tsWidgetId); } catch {}
+                    tsToken = '';
+                  }
                   btn.disabled = false;
                   return;
                 }
@@ -214,67 +214,17 @@ export function renderAdminHtml(opts: AdminUiOpts): string {
         : `<header>
             <div>
               <span class="badge mono">PRIVATE CONSOLE</span>
-              <h1 style="margin-top:6px;">behitek.com | Live Chat &amp; Analytics</h1>
+              <h1 style="margin-top:6px;">behitek.com | Visitor &amp; Click Analytics</h1>
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-              <button class="btn" onclick="refreshCurrent()">↻ Refresh</button>
+              <button class="btn" onclick="loadStats()">↻ Refresh</button>
               <a class="btn" href="/" style="text-decoration:none;">← Back to site</a>
               <form method="POST" action="/api/admin/logout" style="display:inline;"><button type="submit" class="btn">Sign out</button></form>
             </div>
           </header>
           ${devNoSecret ? `<div class="warn-box"><strong>Local Dev Mode:</strong> No auth secrets set locally. In production, login uses Passwordless Email or Cloudflare Access.</div>` : ''}
 
-          <nav class="nav-tabs">
-            <button type="button" class="nav-tab active" id="navChats" onclick="switchView('chats')">
-              💬 Live Chats <span class="pill-count" id="unreadTotalPill" style="display:none;">0</span>
-            </button>
-            <button type="button" class="nav-tab" id="navAnalytics" onclick="switchView('analytics')">
-              📊 Analytics &amp; Activity
-            </button>
-          </nav>
-
-          <!-- VIEW 1: LIVE CHAT MANAGEMENT -->
-          <div id="viewChats">
-            <div class="llm-bar" id="llmBar">
-              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                <span class="badge ai mono">LOCAL LLM</span>
-                <span id="llmStatusText" style="color:var(--ink2);">Checking optional local LLM config...</span>
-              </div>
-              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                <button type="button" class="btn" id="llmToggleBtn" onclick="toggleGlobalLlm()" style="display:none;">Pause AI</button>
-                <button type="button" class="btn" id="llmTestBtn" onclick="testLlm()" style="display:none;">Test LLM</button>
-              </div>
-            </div>
-
-            <div class="chat-shell">
-              <aside class="chat-list-pane">
-                <div class="chat-list-head">
-                  <strong style="font-size:13.5px;">Conversations</strong>
-                  <div class="tabs">
-                    <button type="button" class="btn active" id="fltAll" onclick="setChatFilter('all')">All</button>
-                    <button type="button" class="btn" id="fltUnread" onclick="setChatFilter('unread')">Unread</button>
-                    <button type="button" class="btn" id="fltOpen" onclick="setChatFilter('open')">Open</button>
-                  </div>
-                </div>
-                <div class="chat-list-body" id="chatThreadList">
-                  <div class="empty-state">Loading conversations...</div>
-                </div>
-              </aside>
-
-              <section class="chat-detail-pane" id="chatDetailPane">
-                <div class="empty-state">
-                  <div>
-                    <div style="font-size:28px;margin-bottom:8px;">💬</div>
-                    <strong>Select a conversation on the left</strong>
-                    <div style="font-size:12.5px;margin-top:4px;">View visitor details, read messages, and reply live via WebSocket.</div>
-                  </div>
-                </div>
-              </section>
-            </div>
-          </div>
-
-          <!-- VIEW 2: ANALYTICS & ACTIVITY -->
-          <div id="viewAnalytics" style="display:none;">
+          <div id="viewAnalytics">
             <section class="kpi-grid" id="kpis"></section>
 
             <section class="card" style="margin-bottom:18px;">
@@ -320,13 +270,8 @@ export function renderAdminHtml(opts: AdminUiOpts): string {
           </div>
 
           <script>
-            let activeView = 'chats';
             let statsData = null;
             let mode = 'daily';
-            let chatListData = null;
-            let chatFilter = 'all';
-            let selectedCid = '';
-            let selectedChatState = null;
 
             const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -344,308 +289,6 @@ export function renderAdminHtml(opts: AdminUiOpts): string {
               } finally {
                 clearTimeout(timer);
               }
-            }
-
-            const relTime = (ts) => {
-              if (!ts) return '';
-              const diff = Math.max(0, Math.floor((Date.now() - ts) / 1000));
-              if (diff < 60) return 'just now';
-              if (diff < 3600) return Math.floor(diff / 60) + 'm ago';
-              if (diff < 86400) return Math.floor(diff / 3600) + 'h ago';
-              return new Date(ts).toLocaleDateString();
-            };
-
-            function switchView(v) {
-              activeView = v;
-              document.getElementById('viewChats').style.display = v === 'chats' ? 'block' : 'none';
-              document.getElementById('viewAnalytics').style.display = v === 'analytics' ? 'block' : 'none';
-              document.getElementById('navChats').classList.toggle('active', v === 'chats');
-              document.getElementById('navAnalytics').classList.toggle('active', v === 'analytics');
-              if (v === 'analytics' && !statsData) loadStats();
-              if (v === 'chats') loadChats();
-            }
-
-            function refreshCurrent() {
-              if (activeView === 'chats') {
-                loadChats();
-                if (selectedCid) openChatThread(selectedCid, true);
-              } else {
-                loadStats();
-              }
-            }
-
-            function setChatFilter(f) {
-              chatFilter = f;
-              document.getElementById('fltAll').classList.toggle('active', f === 'all');
-              document.getElementById('fltUnread').classList.toggle('active', f === 'unread');
-              document.getElementById('fltOpen').classList.toggle('active', f === 'open');
-              renderThreadList();
-            }
-
-            function renderLlmBar() {
-              if (!chatListData?.llm) return;
-              const l = chatListData.llm;
-              const st = document.getElementById('llmStatusText');
-              const tog = document.getElementById('llmToggleBtn');
-              const tst = document.getElementById('llmTestBtn');
-              if (!l.configured) {
-                st.innerHTML = 'Not configured (optional). Set <code>LLM_BASE_URL</code> &amp; <code>LLM_API_KEY</code> secrets to enable local llama replies.';
-                tog.style.display = 'none';
-                tst.style.display = 'none';
-                return;
-              }
-              const cooldownNote = l.cooldownUntil > Date.now() ? ' · <span style="color:var(--warn)">cooling down (offline)</span>' : '';
-              st.innerHTML = (l.enabled ? '<strong style="color:var(--accent)">Enabled</strong>' : '<strong style="color:var(--warn)">Paused</strong>') +
-                ' · Model: <code class="mono">' + esc(l.model) + '</code> · Today: <strong class="mono">' + l.usedToday + ' / ' + l.dailyLimit + '</strong>' + cooldownNote;
-              tog.style.display = 'inline-block';
-              tog.textContent = l.enabled ? 'Pause AI Globally' : 'Enable AI Globally';
-              tst.style.display = 'inline-block';
-            }
-
-            async function toggleGlobalLlm() {
-              if (!chatListData?.llm) return;
-              const next = !chatListData.llm.enabled;
-              await fetch('/api/admin/llm-config', {
-                method: 'POST',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({ enabled: next }),
-              });
-              loadChats();
-            }
-
-            async function testLlm() {
-              const btn = document.getElementById('llmTestBtn');
-              const st = document.getElementById('llmStatusText');
-              btn.disabled = true;
-              btn.textContent = 'Testing...';
-              try {
-                const r = await fetch('/api/admin/llm-test', { method: 'POST' });
-                const d = await r.json();
-                if (d.ok) {
-                  st.innerHTML = '<strong style="color:var(--accent)">✓ Online (' + d.latencyMs + 'ms)</strong> · Sample: ' + esc(d.sample || 'OK');
-                } else {
-                  st.innerHTML = '<strong style="color:var(--danger)">✗ Unreachable (' + d.latencyMs + 'ms)</strong> · ' + esc(d.error || 'Error');
-                }
-              } catch {
-                st.innerHTML = '<strong style="color:var(--danger)">✗ Network error</strong>';
-              } finally {
-                btn.disabled = false;
-                btn.textContent = 'Test LLM';
-              }
-            }
-
-            function renderThreadList() {
-              const el = document.getElementById('chatThreadList');
-              if (!chatListData) return;
-              let items = chatListData.threads || [];
-              if (chatFilter === 'unread') items = items.filter((t) => (t.unread || 0) > 0);
-              if (chatFilter === 'open') items = items.filter((t) => t.status !== 'resolved');
-              if (!items.length) {
-                el.innerHTML = '<div class="empty-state">No conversations match this filter yet.</div>';
-                return;
-              }
-              el.innerHTML = items.map((t) => {
-                const title = t.name ? esc(t.name) : ('Anonymous #' + esc(t.cid.slice(0, 7)));
-                const prefix = t.last_who === 'a' ? 'You: ' : t.last_who === 'b' ? 'AI: ' : '';
-                return '<div class="thread-row ' + (selectedCid === t.cid ? 'active' : '') + '" data-cid="' + esc(t.cid) + '">' +
-                  '<div class="thread-top">' +
-                    '<div class="thread-name">' + title + (t.contact ? ' <span style="font-weight:400;color:var(--ink2);font-size:11.5px;">(' + esc(t.contact) + ')</span>' : '') + '</div>' +
-                    '<div class="thread-time mono">' + esc(relTime(t.last_ts)) + '</div>' +
-                  '</div>' +
-                  '<div class="thread-preview">' + esc(prefix + (t.last_msg || '(no messages yet)')) + '</div>' +
-                  '<div class="thread-tags mono">' +
-                    (t.unread > 0 ? '<span class="mini-tag unread">' + t.unread + ' new</span>' : '') +
-                    (t.route ? '<span class="mini-tag route">' + esc(t.route) + '</span>' : '') +
-                    (t.country ? '<span class="mini-tag">' + esc(t.country) + '</span>' : '') +
-                    '<span class="mini-tag">' + esc((t.lang || 'en').toUpperCase()) + '</span>' +
-                    (t.status === 'resolved' ? '<span class="mini-tag resolved">resolved</span>' : '') +
-                  '</div>' +
-                '</div>';
-              }).join('');
-            }
-
-            async function loadChats() {
-              const { ok, status, data, error } = await apiFetch('/api/admin/chats');
-              if (!ok) {
-                // Never location.reload() here: on 401/500 that caused an infinite
-                // reload loop that looked like "Loading conversations..." forever.
-                const listEl = document.getElementById('chatThreadList');
-                if (status === 401) {
-                  listEl.innerHTML = '<div class="empty-state">Session expired or not authorized.' +
-                    '<br><button type="button" class="btn primary" style="margin-top:10px;" onclick="location.reload()">Sign in again</button></div>';
-                } else if (!chatListData) {
-                  listEl.innerHTML = '<div class="empty-state">Could not load conversations (' + esc(error || ('HTTP ' + status)) + ').' +
-                    '<br><button type="button" class="btn" style="margin-top:10px;" onclick="loadChats()">↻ Retry</button></div>';
-                }
-                // If we already have a list rendered, keep it (transient refresh failure).
-                return;
-              }
-              chatListData = data;
-              const pill = document.getElementById('unreadTotalPill');
-              if (chatListData.totalUnread > 0) {
-                pill.textContent = String(chatListData.totalUnread);
-                pill.style.display = 'inline-grid';
-              } else {
-                pill.style.display = 'none';
-              }
-              renderLlmBar();
-              renderThreadList();
-            }
-
-            async function openChatThread(cid, silent = false) {
-              selectedCid = cid;
-              renderThreadList();
-              const pane = document.getElementById('chatDetailPane');
-              if (!silent) {
-                pane.innerHTML = '<div class="empty-state">Loading conversation...</div>';
-              }
-              const { ok, data, error } = await apiFetch('/api/admin/chat?cid=' + encodeURIComponent(cid));
-              if (!ok || !data) {
-                if (!silent) {
-                  pane.innerHTML = '<div class="empty-state">Failed to load conversation (' + esc(error || 'request failed') + ').' +
-                    '<br><button type="button" class="btn" style="margin-top:10px;" data-act="retry-thread" data-cid="' + esc(cid) + '">↻ Retry</button></div>';
-                }
-                return;
-              }
-              selectedChatState = data;
-              renderChatDetail();
-              // Clear local unread counter immediately
-              if (chatListData?.threads) {
-                const row = chatListData.threads.find((t) => t.cid === cid);
-                if (row && row.unread) {
-                  chatListData.totalUnread = Math.max(0, (chatListData.totalUnread || 0) - row.unread);
-                  row.unread = 0;
-                  const pill = document.getElementById('unreadTotalPill');
-                  pill.textContent = String(chatListData.totalUnread);
-                  pill.style.display = chatListData.totalUnread > 0 ? 'inline-grid' : 'none';
-                  renderThreadList();
-                }
-              }
-            }
-
-            function renderChatDetail() {
-              const pane = document.getElementById('chatDetailPane');
-              const s = selectedChatState;
-              if (!s) return;
-              const m = s.meta || {};
-              const title = m.name ? esc(m.name) : ('Anonymous #' + esc(s.cid.slice(0, 8)));
-              const aiPaused = m.ai_paused === '1';
-              const isResolved = m.status === 'resolved';
-
-              // Preserve draft text if polling updated the view
-              const prevDraft = document.getElementById('adminReplyInput')?.value || '';
-              const wasFocused = document.activeElement?.id === 'adminReplyInput';
-
-              const msgsHtml = (s.messages || []).length
-                ? s.messages.map((msg) => {
-                    const whoLabel = msg.who === 'v' ? (m.name || 'Visitor') : msg.who === 'b' ? 'AI Assistant' : 'You (Hieu)';
-                    return '<div class="cmsg ' + esc(msg.who) + '">' +
-                      '<div class="cmsg-bub">' + esc(msg.body) + '</div>' +
-                      '<div class="cmsg-meta mono">' + esc(whoLabel) + ' · ' + esc(new Date(msg.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) + '</div>' +
-                    '</div>';
-                  }).join('')
-                : '<div class="empty-state">No messages in this conversation yet.</div>';
-
-              pane.innerHTML =
-                '<div class="chat-detail-head">' +
-                  '<div>' +
-                    '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
-                      '<strong style="font-size:15px;">' + title + '</strong>' +
-                      (s.online > 0
-                        ? '<span class="online-pill mono">● Online (' + s.online + ')</span>'
-                        : '<span class="offline-pill mono">○ Offline</span>') +
-                      (m.route ? '<span class="badge mono">' + esc(m.route) + '</span>' : '') +
-                      (aiPaused ? '<span class="badge warn mono">AI Paused</span>' : '<span class="badge ai mono">AI Active</span>') +
-                    '</div>' +
-                    '<div class="chat-meta-line mono">' +
-                      (m.contact ? '<span>📬 ' + esc(m.contact) + '</span>' : '<span>No contact info</span>') +
-                      '<span>Page: ' + esc(m.page || '/') + '</span>' +
-                      (m.country ? '<span>🌍 ' + esc(m.country) + '</span>' : '') +
-                      '<span>Lang: ' + esc((m.lang || 'en').toUpperCase()) + '</span>' +
-                      (m.vid ? '<a href="#" data-act="trail" data-vid="' + esc(m.vid) + '" style="color:var(--accent);">Inspect activity trail →</a>' : '') +
-                    '</div>' +
-                  '</div>' +
-                  '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
-                    '<button type="button" class="btn" data-act="ai">' + (aiPaused ? 'Resume AI' : 'Pause AI') + '</button>' +
-                    '<button type="button" class="btn" data-act="resolve" data-status="' + (isResolved ? 'open' : 'resolved') + '">' + (isResolved ? 'Reopen' : '✓ Resolve') + '</button>' +
-                    '<button type="button" class="btn danger" data-act="delete">Delete</button>' +
-                  '</div>' +
-                '</div>' +
-                '<div class="chat-msgs" id="adminChatMsgs">' + msgsHtml + '</div>' +
-                '<form class="chat-reply-box" onsubmit="sendAdminReply(event)">' +
-                  '<textarea id="adminReplyInput" rows="2" placeholder="Reply live to ' + title + '... (Ctrl+Enter to send)"></textarea>' +
-                  '<button type="submit" class="btn primary" id="adminSendBtn" style="padding:10px 16px;white-space:nowrap;">Send Reply</button>' +
-                '</form>';
-
-              const msgsEl = document.getElementById('adminChatMsgs');
-              if (msgsEl) msgsEl.scrollTop = msgsEl.scrollHeight;
-              const draftEl = document.getElementById('adminReplyInput');
-              if (draftEl && prevDraft) draftEl.value = prevDraft;
-              if (draftEl) {
-                draftEl.addEventListener('keydown', (ev) => {
-                  if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') sendAdminReply(ev);
-                });
-              }
-              if (draftEl && wasFocused) draftEl.focus();
-            }
-
-            async function sendAdminReply(e) {
-              if (e) e.preventDefault();
-              if (!selectedCid) return;
-              const inp = document.getElementById('adminReplyInput');
-              const btn = document.getElementById('adminSendBtn');
-              const text = (inp?.value || '').trim();
-              if (!text) return;
-              btn.disabled = true;
-              try {
-                const r = await fetch('/api/admin/chat/reply', {
-                  method: 'POST',
-                  headers: { 'content-type': 'application/json' },
-                  body: JSON.stringify({ cid: selectedCid, text }),
-                });
-                if (r.ok) {
-                  inp.value = '';
-                  await openChatThread(selectedCid, true);
-                  await loadChats();
-                } else {
-                  alert('Reply failed (HTTP ' + r.status + '). Your text is still in the box. Please try again.');
-                }
-              } catch {
-                alert('Reply failed (network error). Your text is still in the box. Please try again.');
-              } finally {
-                if (btn) btn.disabled = false;
-              }
-            }
-
-            async function controlChat(opts) {
-              if (!selectedCid) return;
-              await fetch('/api/admin/chat/control', {
-                method: 'POST',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({ cid: selectedCid, ...opts }),
-              });
-              await openChatThread(selectedCid, true);
-              await loadChats();
-            }
-
-            async function deleteChat() {
-              if (!selectedCid) return;
-              if (!confirm('Delete this conversation and its message history?')) return;
-              await fetch('/api/admin/chat/control', {
-                method: 'POST',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({ cid: selectedCid, remove: true }),
-              });
-              selectedCid = '';
-              selectedChatState = null;
-              document.getElementById('chatDetailPane').innerHTML = '<div class="empty-state">Conversation deleted.</div>';
-              await loadChats();
-            }
-
-            async function jumpToVisitor(vid) {
-              switchView('analytics');
-              if (!statsData) await loadStats();
-              inspectVisitor(vid);
             }
 
             /* Analytics Functions */
@@ -728,37 +371,12 @@ export function renderAdminHtml(opts: AdminUiOpts): string {
                 statsData.devices.map(d => '<tr><td class="mono">💻 ' + esc(d.device) + '</td><td>' + d.visitors + '</td></tr>').join('');
             }
 
-            // Delegated click handlers. IMPORTANT: rows/buttons carry data-* attributes
-            // instead of inline onclick="fn('...')" strings. Embedding quotes inside
-            // onclick attributes of this template-literal-generated script once produced
-            // a SyntaxError that killed the whole console (stuck on "Loading conversations...").
-            document.getElementById('chatThreadList').addEventListener('click', (e) => {
-              const row = e.target.closest('.thread-row');
-              if (row && row.dataset.cid) openChatThread(row.dataset.cid);
-            });
-            document.getElementById('chatDetailPane').addEventListener('click', (e) => {
-              const el = e.target.closest('[data-act]');
-              if (!el) return;
-              e.preventDefault();
-              const act = el.dataset.act;
-              if (act === 'ai') controlChat({ aiPaused: !(selectedChatState?.meta?.ai_paused === '1') });
-              else if (act === 'resolve') controlChat({ status: el.dataset.status });
-              else if (act === 'delete') deleteChat();
-              else if (act === 'trail') jumpToVisitor(el.dataset.vid);
-              else if (act === 'retry-thread') openChatThread(el.dataset.cid);
-            });
             document.getElementById('visitorsTable').addEventListener('click', (e) => {
               const tr = e.target.closest('tr[data-vid]');
               if (tr && tr.dataset.vid) inspectVisitor(tr.dataset.vid);
             });
 
-            loadChats();
-            // Auto-refresh live chats every 6 seconds while tab is visible
-            setInterval(() => {
-              if (document.hidden || activeView !== 'chats') return;
-              loadChats();
-              if (selectedCid) openChatThread(selectedCid, true);
-            }, 6000);
+            loadStats();
           </script>`
     }
   </div>

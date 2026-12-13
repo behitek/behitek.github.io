@@ -1,8 +1,8 @@
 import { bindings, defineConfig, exports } from 'cf/config';
 
-// behitek.com v3: static Astro build (../dist) + single Cloudflare Worker on Free Plan:
-//   - Live Chat (/api/chat/verify, /api/chat/ws) backed by ChatRoom SQLite Durable Object
-//   - Telegram two-way bridge (/api/tg/hook, /api/tg/setup) supporting Forum Topics & Reply
+// behitek.com: static Astro build (../dist) + single Cloudflare Worker on Free Plan:
+//   - Async Contact Form (/api/contact) -> owner email via MAILER + Telegram ping
+//   - Passwordless Admin Login (magic link / 6-digit code, Turnstile-gated, 10 codes/day)
 //   - First-party Visitor & Click Analytics (/api/t, /admin, /api/admin/*) backed by AnalyticsStore SQLite DO
 export default defineConfig({
   worker: {
@@ -19,7 +19,6 @@ export default defineConfig({
     workersDev: true,
     domains: ['behitek.com'],
     exports: {
-      ChatRoom: exports.durableObject({ storage: 'sqlite' }),
       AnalyticsStore: exports.durableObject({ storage: 'sqlite' }),
       // Retained empty stubs so existing behitek-v2 DO namespaces migrate cleanly
       Quota: exports.durableObject({ storage: 'sqlite' }),
@@ -27,7 +26,6 @@ export default defineConfig({
     },
     env: {
       ASSETS: bindings.assets(),
-      CHAT: bindings.durableObject({ worker: 'behitek-v2', exportName: 'ChatRoom' }),
       ANALYTICS: bindings.durableObject({ worker: 'behitek-v2', exportName: 'AnalyticsStore' }),
       MAILER: bindings.sendEmail({ allowedSenderAddresses: ['chat@behitek.com'] }),
     },
