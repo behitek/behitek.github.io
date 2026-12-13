@@ -20,6 +20,9 @@ export default defineConfig({
     domains: ['behitek.com'],
     exports: {
       AnalyticsStore: exports.durableObject({ storage: 'sqlite' }),
+      // Retired live-chat DO namespace: tombstone so Cloudflare deprovisions it
+      // (the class no longer exists in code; chat history was mirrored to Telegram).
+      ChatRoom: { type: 'durable-object', state: 'deleted' },
       // Retained empty stubs so existing behitek-v2 DO namespaces migrate cleanly
       Quota: exports.durableObject({ storage: 'sqlite' }),
       Leads: exports.durableObject({ storage: 'sqlite' }),
