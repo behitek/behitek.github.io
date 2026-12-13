@@ -3,23 +3,10 @@
 export interface AdminUiOpts {
   needsLogin: boolean;
   devNoSecret: boolean;
-  maskedEmail: string;
-  hasEmailLogin: boolean;
-  hasTelegram: boolean;
 }
 
 export function renderAdminHtml(opts: AdminUiOpts): string {
-  const { needsLogin, devNoSecret, maskedEmail, hasEmailLogin, hasTelegram } = opts;
-  const escAttr = (s: string) =>
-    s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
-  const emailChip = maskedEmail ? `<span class="email-chip">${escAttr(maskedEmail)}</span>` : '';
-  const deliveryHint =
-    [
-      hasEmailLogin && emailChip ? emailChip : hasEmailLogin ? 'your owner email' : '',
-      hasTelegram ? 'Telegram' : '',
-    ]
-      .filter(Boolean)
-      .join(' & ') || 'your owner email';
+  const { needsLogin, devNoSecret } = opts;
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -98,14 +85,10 @@ export function renderAdminHtml(opts: AdminUiOpts): string {
     .pulse-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); animation: bhPulse 2s ease-in-out infinite; }
     @keyframes bhPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
     .login-kicker { font-family: var(--mono); font-size: 10.5px; color: var(--ink2); text-transform: uppercase; letter-spacing: 0.16em; margin-bottom: 8px; }
-    .login-title { font-family: var(--display); font-size: 24px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 8px; }
-    .login-sub { color: var(--ink2); font-size: 13.5px; margin-bottom: 18px; }
-    .email-chip { font-family: var(--mono); font-size: 12px; color: var(--accent); background: rgba(45,212,191,0.08); border: 1px solid rgba(45,212,191,0.25); padding: 1px 7px; border-radius: 6px; white-space: nowrap; }
+    .login-title { font-family: var(--display); font-size: 24px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 18px; }
     .btn-primary-lg { display: flex; width: 100%; align-items: center; justify-content: center; gap: 8px; padding: 12px 20px; border-radius: 9px; background: var(--accent); color: var(--accent-ink); font-family: var(--sans); font-weight: 600; font-size: 14px; border: none; cursor: pointer; transition: transform 0.15s, filter 0.15s; }
     .btn-primary-lg:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.07); }
     .btn-primary-lg:disabled { opacity: 0.55; cursor: not-allowed; }
-    .login-tip { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink2); }
-    .login-tip code { font-family: var(--mono); font-size: 11.5px; color: var(--ink); background: var(--card2); padding: 1px 5px; border-radius: 5px; }
     input, textarea { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; }
     input:focus, textarea:focus { outline: none; border-color: var(--accent); }
     .code-input { letter-spacing: 0.35em; text-align: center; font-size: 20px; font-weight: 700; margin: 10px 0 12px; }
@@ -171,11 +154,8 @@ export function renderAdminHtml(opts: AdminUiOpts): string {
                 <span class="login-brand-name">behitek.com</span>
                 <span class="login-chip"><span class="pulse-dot"></span>PRIVATE CONSOLE</span>
               </div>
-              <div class="login-kicker">ACCESS // PASSWORDLESS_LOGIN</div>
+              <div class="login-kicker">ACCESS // RESTRICTED</div>
               <h1 class="login-title">Sign in to your console</h1>
-              <p class="login-sub">
-                No password needed. A one-time magic link &amp; 6-digit code will be sent to ${deliveryHint}.
-              </p>
               <button type="button" id="sendCodeBtn" class="btn-primary-lg" onclick="requestCode()">
                 Send login link &amp; code
               </button>
@@ -186,10 +166,6 @@ export function renderAdminHtml(opts: AdminUiOpts): string {
                 <input id="otpInput" class="code-input mono" type="text" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code" required />
                 <button type="submit" class="btn-primary-lg">Sign in (stays logged in 30 days)</button>
               </form>
-
-              <p class="login-tip">
-                Tip: you can also put <code>behitek.com/admin</code> behind Cloudflare Zero Trust Access for instant single-click email login.
-              </p>
             </div>
           </div>
           <script>

@@ -203,10 +203,3 @@ export async function sendContactEmail(
     return false;
   }
 }
-
-export function maskEmail(email?: string): string {
-  if (!email || !email.includes('@')) return '';
-  const [user, domain] = email.split('@');
-  const shown = user.length <= 2 ? user[0] || '' : user.slice(0, 2);
-  return `${shown}***@${domain}`;
-}

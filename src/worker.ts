@@ -6,7 +6,6 @@ import {
   hmacHex,
   isAdminAuthorized,
   makeAdminCookieValue,
-  maskEmail,
   sendAdminLoginEmail,
   sendContactEmail,
   sha256Hex,
@@ -479,9 +478,6 @@ export default {
         renderAdminHtml({
           needsLogin: !authed,
           devNoSecret,
-          maskedEmail: maskEmail(env.NOTIFY_EMAIL),
-          hasEmailLogin: Boolean(env.MAILER && env.NOTIFY_EMAIL),
-          hasTelegram: Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID),
         }),
         {
           headers: {
