@@ -38,7 +38,7 @@ const pageDesc =
           <h2 class="contact-card-title">{c.directTitle}</h2>
           <div class="contact-links">
             <a class="btn-ghost" href={`mailto:${SITE.email}`} data-track="contact:email">
-              ✉️ {c.emailCta} — {SITE.email}
+              ✉️ {c.emailCta}: {SITE.email}
             </a>
             <a class="btn-ghost" href={SITE.links.linkedin} target="_blank" rel="noopener noreferrer" data-track="contact:linkedin">
               in {c.linkedinCta} ↗
@@ -47,7 +47,6 @@ const pageDesc =
               ⌥ {c.githubCta} ↗
             </a>
           </div>
-          <p class="contact-note">{c.replyNote}</p>
         </div>
 
         <div class="contact-card contact-card-meta">
@@ -99,14 +98,6 @@ const pageDesc =
 
   .contact-links { display: flex; flex-direction: column; gap: 9px; }
   .contact-links .btn-ghost { width: 100%; justify-content: flex-start; }
-
-  .contact-note {
-    margin-top: 14px;
-    padding-top: 12px;
-    border-top: 1px solid var(--line);
-    font-size: 12.5px;
-    color: var(--ink-2);
-  }
 
   .contact-card-meta { padding: 16px 20px; }
   .contact-meta-row { display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--ink-2); }

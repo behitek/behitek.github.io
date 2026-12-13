@@ -88,7 +88,7 @@ export function renderAdminHtml(opts: AdminUiOpts): string {
     tr.clickable:hover { background: rgba(45,212,191,0.08); }
     .timeline-item { padding: 9px 10px; border-left: 2px solid var(--accent); background: var(--card2); border-radius: 0 8px 8px 0; margin-bottom: 8px; }
     .timeline-item.click { border-left-color: var(--accent2); }
-    /* Passwordless login — behitek.com site design language */
+    /* Passwordless login: behitek.com site design language */
     .login-shell { min-height: calc(100vh - 40px); display: grid; place-items: center; }
     .login-card { width: min(440px, 100%); background: var(--card); border: 1px solid var(--line-strong); border-radius: 16px; padding: 28px; box-shadow: 0 24px 60px rgba(0,0,0,0.4); position: relative; overflow: hidden; }
     .login-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, var(--accent), var(--accent2)); }
@@ -632,10 +632,10 @@ export function renderAdminHtml(opts: AdminUiOpts): string {
                   await openChatThread(selectedCid, true);
                   await loadChats();
                 } else {
-                  alert('Reply failed (HTTP ' + r.status + '). Your text is still in the box — please try again.');
+                  alert('Reply failed (HTTP ' + r.status + '). Your text is still in the box. Please try again.');
                 }
               } catch {
-                alert('Reply failed (network error). Your text is still in the box — please try again.');
+                alert('Reply failed (network error). Your text is still in the box. Please try again.');
               } finally {
                 if (btn) btn.disabled = false;
               }
@@ -753,7 +753,7 @@ export function renderAdminHtml(opts: AdminUiOpts): string {
             }
 
             // Delegated click handlers. IMPORTANT: rows/buttons carry data-* attributes
-            // instead of inline onclick="fn('...')" strings — embedding quotes inside
+            // instead of inline onclick="fn('...')" strings. Embedding quotes inside
             // onclick attributes of this template-literal-generated script once produced
             // a SyntaxError that killed the whole console (stuck on "Loading conversations...").
             document.getElementById('chatThreadList').addEventListener('click', (e) => {
